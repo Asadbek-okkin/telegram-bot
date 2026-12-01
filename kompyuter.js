@@ -115,7 +115,30 @@ function holatTugmalari() {
     ...dasturQatorlari,
     [{ text: '🧩 VS Code', callback_data: 'cs:vs' }, { text: '🎨 AI Studio', callback_data: 'cs:ai' }], // claude-sessiya.js
     quvvat,
+    [{ text: '📺 Tablo (devor ekrani)', callback_data: 'pc:tablo' }],
     [{ text: '🔄 Yangilash', callback_data: 'pc:yangila' }],
+  ] };
+}
+
+// ---------------------------------------------------------------- Tablo (192.168.1.22) paneli
+// Buyruqlar admin kompyuter agenti orqali bajariladi (tablo_yoq = Wake-on-LAN, tablo_ochir = SSH).
+function tabloMatni() {
+  const on = !!(pc && pc.tablo);
+  if (!yoniqmi() || !pc) return "📺 Tablo (devordagi ekran, 192.168.1.22)\n\n⚠️ Admin kompyuter o'chiq yoki ulanmagan — Tablo'ni boshqarib bo'lmaydi. Avval admin kompyuter yonishi kerak.";
+  return `📺 Tablo — devordagi ekran (192.168.1.22)\nHolat: ${on ? '🟢 YONIQ' : "🔴 O'CHIQ"}\n\n`
+    + "Yoqish/o'chirish admin kompyuter orqali bajariladi.\nHar kuni 8:00 da Tablo o'zi yonadi.";
+}
+
+function tabloTugmalari() {
+  const on = !!(pc && pc.tablo);
+  const amal = (yoniqmi() && pc)
+    ? [on
+      ? { text: "⏻ Tablo'ni o'chirish", callback_data: 'pc:tablo:ochir?' }
+      : { text: '⚡ Tablo\'ni yoqish', callback_data: 'pc:tablo:yoq' }]
+    : [];
+  return { inline_keyboard: [
+    ...(amal.length ? [amal] : []),
+    [{ text: '🔄 Yangilash', callback_data: 'pc:tablo' }, { text: '⬅️ Kompyuter', callback_data: 'pc:yangila' }],
   ] };
 }
 
@@ -175,6 +198,11 @@ async function natijaKeldi(n) {
     await tg.editMessageText(b.chatId, b.msgId, `${bosh}\n\n${holatMatni()}`, { reply_markup: tugmalar });
   } else if (b.amal === 'bekor') {
     await tg.editMessageText(b.chatId, b.msgId, (n.ok ? "✖ O'chirish bekor qilindi.\n\n" : `Bekor qilib bo'lmadi: ${n.xato || ''}\n\n`) + holatMatni(), { reply_markup: holatTugmalari() });
+  } else if (b.amal === 'tablo_yoq' || b.amal === 'tablo_ochir') {
+    const bosh = n.ok
+      ? (b.amal === 'tablo_yoq' ? "⚡ Tablo'ga uyg'otish signali yuborildi — 10-20 soniyada yonadi." : "⏻ Tablo o'chirildi.")
+      : `⚠️ Tablo: ${n.xato || "noma'lum xato"}`;
+    await tg.editMessageText(b.chatId, b.msgId, `${bosh}\n\n${tabloMatni()}`, { reply_markup: tabloTugmalari() });
   }
 }
 
@@ -326,6 +354,24 @@ async function handleCallback(cq) {
     await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
     await tahrir('⏳ Buyruq kompyuterga yuborildi...');
     buyruqYubor({ amal, kechikish, chatId, msgId });
+  } else if (data === 'pc:tablo') {
+    await tg.answerCallbackQuery(cq.id);
+    await tahrir(tabloMatni(), tabloTugmalari());
+  } else if (data === 'pc:tablo:yoq') {
+    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq" }); return true; }
+    await tg.answerCallbackQuery(cq.id, { text: "Yoqish signali yuborildi" });
+    await tahrir("⏳ Tablo'ga uyg'otish signali yuborilyapti...");
+    buyruqYubor({ amal: 'tablo_yoq', chatId, msgId });
+  } else if (data === 'pc:tablo:ochir?') {
+    await tg.answerCallbackQuery(cq.id);
+    await tahrir("📺 Tablo o'chirilsinmi?", { inline_keyboard: [
+      [{ text: "⏻ Ha, o'chir", callback_data: 'pc:tablo:ochir' }, { text: "Yo'q", callback_data: 'pc:tablo' }],
+    ] });
+  } else if (data === 'pc:tablo:ochir') {
+    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq" }); return true; }
+    await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
+    await tahrir("⏳ Tablo o'chirilyapti...");
+    buyruqYubor({ amal: 'tablo_ochir', chatId, msgId });
   } else {
     await tg.answerCallbackQuery(cq.id);
   }
