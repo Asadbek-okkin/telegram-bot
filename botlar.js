@@ -12,7 +12,6 @@ const BOTLAR = [
   { id: 'avtobot', nomi: 'Avtobot', joy: 'server', unitlar: ['avtobot'] },
   { id: 'gps', nomi: 'GPS_Nazoratbot', joy: 'server', unitlar: ['gps-nazorat'] },
   { id: 'bazis', nomi: 'BazisUstaAIBot', joy: 'server', unitlar: ['bazis-usta', 'bazis-usta-bot', 'bazisusta'] },
-  { id: 'jarvis', nomi: 'JarvisAsadbekBot', joy: 'kompyuter' },
   { id: 'pult', nomi: 'Control Pult', joy: 'kompyuter' },
   { id: 'pultcam', nomi: 'Pultcam (Kamera AI)', joy: 'kompyuter' },
 ];
@@ -20,7 +19,7 @@ const BOTLAR = [
 let CHAT_ID = null;
 const unitKesh = {}; // bot id -> topilgan systemd unit nomi
 const oxirgiHolat = {}; // bot id -> true/false (o'zgarsa xabar beriladi)
-let kompyuterBotlar = {}; // kuzatuvchidan: {jarvis: {ishlayapti, log}}
+let kompyuterBotlar = {}; // kuzatuvchidan: {pult: {ishlayapti, log}}
 let kompyuterVaqt = 0;
 let buyruqYuboruvchi = null; // claude-sessiya.kuzatuvchigaBuyruq
 
@@ -63,7 +62,7 @@ function belgi(h) {
   return h.ishlayapti === true ? '🟢' : h.ishlayapti === false ? '🔴' : '⚪';
 }
 
-const BELGI = { avtobot: '🚗', gps: '📍', bazis: '🪚', jarvis: '🎙', pult: '🎛', pultcam: '📷' };
+const BELGI = { avtobot: '🚗', gps: '📍', bazis: '🪚', pult: '🎛', pultcam: '📷' };
 
 // "Wed 2026-11-18 12:06:33 +05" -> "2 kun 3 soat"
 function qanchadan(s) {

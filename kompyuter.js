@@ -95,7 +95,7 @@ function holatTugmalari() {
       [{ text: '🔄 Qayta tekshirish', callback_data: 'pc:yangila' }],
     ] };
   }
-  // Tartib: dasturlar (2 tadan) → Claude/AI Studio → ⚡ quvvat (yoqish · qayta yuklash · o'chirish, alohida qator) → yangilash
+  // Tartib: dasturlar (2 tadan) → VS Code → ⚡ quvvat (yoqish · qayta yuklash · o'chirish, alohida qator) → yangilash
   const QISQA = { yandex: 'Yandex', telegram: 'Telegram', bazis: 'Bazis', '1c': '1C' };
   const dasturlar = pc.dasturlar
     ? Object.keys(DASTUR_NOMI).map((d) => (pc.dasturlar[d]
@@ -113,7 +113,7 @@ function holatTugmalari() {
     ];
   return { inline_keyboard: [
     ...dasturQatorlari,
-    [{ text: '🧩 VS Code', callback_data: 'cs:vs' }, { text: '🎨 AI Studio', callback_data: 'cs:ai' }], // claude-sessiya.js
+    [{ text: '🧩 VS Code', callback_data: 'cs:vs' }], // claude-sessiya.js
     quvvat,
     [{ text: '📺 Tablo (devor ekrani)', callback_data: 'pc:tablo' }],
     [{ text: '🔄 Yangilash', callback_data: 'pc:yangila' }],

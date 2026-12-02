@@ -727,69 +727,6 @@ def sessiyani_yop(sid):
     return {"ok": True}  # ochiq sessiyalar ro'yxatida yo'q - yopilgan
 
 
-# ------------------------------------------------------------------ 🎨 AI Studio: yoqish / o'chirish
-
-AI_PAPKA = os.environ.get("AI_STUDIO_PAPKA") or r"D:\ai-studio"
-
-
-def ai_holat():
-    """AI Studio ishlayaptimi; ishlasa - telefon manzillari va PIN (/api/telefon faqat kompyuterning o'zidan ochiladi)."""
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:8777/api/telefon", timeout=3) as r:
-            d = json.loads(r.read().decode("utf-8") or "{}")
-        return {"ishlayapti": True, "manzillar": d.get("manzillar") or [], "pin": str(d.get("pin") or "")}
-    except urllib.error.HTTPError:
-        return {"ishlayapti": True, "manzillar": [], "pin": ""}
-    except Exception:
-        return {"ishlayapti": False}
-
-
-def ai_jarayonlar():
-    import subprocess
-    papka = AI_PAPKA.rstrip("\\") + "\\*"
-    # venv'dagi python.exe (ishga tushiruvchi) - taskkill /t uning bolasi (asl python) bilan birga to'xtatadi
-    buyruq = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and "
-              "$_.ExecutablePath -like '%s' } | ForEach-Object { $_.ProcessId }") % papka
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", buyruq], capture_output=True,
-                         creationflags=NO_WINDOW, timeout=30).stdout.decode("utf-8", "ignore")
-    return [int(x) for x in out.split() if x.isdigit()]
-
-
-def ai_yoq():
-    import subprocess
-    if ai_holat()["ishlayapti"]:
-        return {"ok": True, "ai": ai_holat()}
-    py = os.path.join(AI_PAPKA, ".venv", "Scripts", "python.exe")
-    if not os.path.exists(py):
-        return {"ok": False, "xato": "AI Studio topilmadi (" + AI_PAPKA + ")"}
-    jurnal = open(os.path.join(AI_PAPKA, "malumot", "server-bot.log"), "ab")
-    subprocess.Popen([py, "server.py"], cwd=AI_PAPKA, stdout=jurnal, stderr=jurnal, stdin=subprocess.DEVNULL,
-                     creationflags=NO_WINDOW | 0x00000200)  # CREATE_NEW_PROCESS_GROUP
-    for _ in range(60):
-        time.sleep(2)
-        h = ai_holat()
-        if h["ishlayapti"]:
-            time.sleep(2)  # telefon (HTTPS) qismi ham ko'tarilsin
-            return {"ok": True, "ai": ai_holat()}
-    return {"ok": False, "xato": "2 daqiqada ishga tushmadi (malumot/server-bot.log ga qarang)", "ai": ai_holat()}
-
-
-def ai_ochir():
-    import subprocess
-    try:  # «o'chirilgan» belgisi — AI Studio qo'riqchisi (har 5 daq) uni qayta yoqmasin; yoqilganda server o'zi o'chiradi
-        with open(os.path.join(AI_PAPKA, "malumot", "OCHIRILGAN"), "w", encoding="utf-8") as f:
-            f.write(time.strftime("%Y-%m-%d %H:%M"))
-    except Exception:
-        pass
-    for pid in ai_jarayonlar():
-        subprocess.run(["taskkill", "/pid", str(pid), "/t", "/f"], capture_output=True, creationflags=NO_WINDOW)
-    for _ in range(10):
-        time.sleep(1)
-        if not ai_holat()["ishlayapti"]:
-            return {"ok": True, "ai": {"ishlayapti": False}}
-    return {"ok": False, "xato": "to'xtamadi", "ai": ai_holat()}
-
-
 # ------------------------------------------------------------------ Telegram Desktop qulfini (kod-parol) ochish
 # Bot "▶ Telegram — yoqish" bosilsa agent Telegram'ni "KA_telegram" vazifasi orqali ochadi (ota jarayoni
 # svchost.exe - Task Scheduler). Faqat SHUNDAY yangi ochilgan Telegram oynasiga kod-parol kiritiladi;
@@ -896,13 +833,7 @@ def telegram_qulf_tsikl():
 # ------------------------------------------------------------------ 🛡 Botlar: shu kompyuterdagi botlar
 # Server (botlar.js) holatni har 30 s oladi va ▶/⏹/♻️ buyruqlarini /vs-kut orqali yuboradi.
 KOMPYUTER_BOTLAR = {
-    "jarvis": {
-        "papka": r"D:\jarvis",  # shu papkadagi .venv python jarayonlari - bot (fon.py nazoratchisi + bot.py)
-        "belgi": "bot.py",  # ishlayapti = buyruq qatorida shu bor jarayon bor
-        "log": r"D:\jarvis\malumot\jarvis.log",
-        "yoqish": ["wscript.exe", r"D:\jarvis\jarvis_fonda.vbs"],
-        "tiklash": True,  # kompyuter yoniq ekan doim ishlasin: to'xtab qolsa kuzatuvchi o'zi qayta yoqadi
-    },
+
     "pultcam": {  # Kamera AI (@Pultcam): o'rnatilgan dastur, Windows'ga kirganda Startup'dan yonadi
         "papka": os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "KameraAI"),
         "exe": "KameraAI*",
@@ -927,13 +858,7 @@ KOMPYUTER_BOTLAR = {
         "yoqish": [os.path.join(os.path.dirname(sys.executable), "pythonw.exe"), r"D:\BoshqaruvPulti\dastur\bot_xizmat.py"],
         "tiklash": True,
     },
-    "quietframes": {  # Quiet Frames Studio (@QuietFrames_bot): YouTube kanal + video agenti
-        "papka": r"D:\oltita-agent",
-        "belgi": "bot.main",
-        "log": r"D:\oltita-agent\data\bot.log",
-        "yoqish": [r"D:\oltita-agent\.venv\Scripts\pythonw.exe", "-m", "bot.main"],
-        "tiklash": True,
-    },
+
 }
 _toxtatilgan = set()  # bot orqali ataylab to'xtatilganlar - o'zi qayta yoqilmaydi
 _jim_sanoq = {}  # nom -> ketma-ket "ishlamayapti" tekshiruvlari
@@ -1039,13 +964,7 @@ def vs_tsikl():
         sid = str(b.get("sid", ""))
         amal = b.get("amal")
         try:
-            if amal == "ai-yoq":
-                r = ai_yoq()
-            elif amal == "ai-ochir":
-                r = ai_ochir()
-            elif amal == "ai-holat":
-                r = {"ok": True, "ai": ai_holat()}
-            elif amal == "bot":
+            if amal == "bot":
                 r = kompyuter_bot_amal(str(b.get("nom", "")), str(b.get("qil", "")))
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
@@ -1089,10 +1008,6 @@ def rejim_kuzat():
             data["royxat"] = r
         try:
             data["songgi"] = [{k: v for k, v in x.items() if k != "cwd"} for x in songgi_sessiyalar()]
-        except Exception:
-            pass
-        try:
-            data["ai"] = ai_holat()
         except Exception:
             pass
         try:
