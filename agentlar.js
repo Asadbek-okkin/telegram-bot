@@ -26,7 +26,6 @@ const MAJLIS_FAYL = path.join(__dirname, 'data', 'majlis.json');
 const STANDART = {
   claude: { nomi: 'Claude Asadbek', belgi: '🧠', ish: "jamoa boshlig'i: botlar holati, statistika, umumiy savollarga javob, rejalashtirish, xulosa, tekshiruv" },
   avtobot: { nomi: 'Avtobot', belgi: '🚗', ish: "AI yordamchi: savolga javob, post/matn yozish, tarjima, g'oya, tahlil", url: 'http://127.0.0.1:8396/agent' },
-  gps: { nomi: 'GPS_Nazoratbot', belgi: '📍', ish: "GPS kuzatuv: mashinalar, to'lovlar, obunalar" },
   bazis: { nomi: 'BazisUstaAIBot', belgi: '🪚', ish: 'Bazis-Mebelshik: shkaf chizish, kroy, smeta' },
   pult: { nomi: 'Control Pult', belgi: '🎛', ish: 'kompyuter boshqaruv pulti' },
   pultcam: { nomi: 'Pultcam', belgi: '📷', ish: 'kameralar' },

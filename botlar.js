@@ -10,7 +10,6 @@ const tg = require('./telegram-api');
 
 const BOTLAR = [
   { id: 'avtobot', nomi: 'Avtobot', joy: 'server', unitlar: ['avtobot'] },
-  { id: 'gps', nomi: 'GPS_Nazoratbot', joy: 'server', unitlar: ['gps-nazorat'] },
   { id: 'bazis', nomi: 'BazisUstaAIBot', joy: 'server', unitlar: ['bazis-usta', 'bazis-usta-bot', 'bazisusta'] },
   { id: 'pult', nomi: 'Control Pult', joy: 'kompyuter' },
   { id: 'pultcam', nomi: 'Pultcam (Kamera AI)', joy: 'kompyuter' },
@@ -62,7 +61,7 @@ function belgi(h) {
   return h.ishlayapti === true ? '🟢' : h.ishlayapti === false ? '🔴' : '⚪';
 }
 
-const BELGI = { avtobot: '🚗', gps: '📍', bazis: '🪚', pult: '🎛', pultcam: '📷' };
+const BELGI = { avtobot: '🚗', bazis: '🪚', pult: '🎛', pultcam: '📷' };
 
 // "Wed 2026-11-18 12:06:33 +05" -> "2 kun 3 soat"
 function qanchadan(s) {
@@ -292,9 +291,9 @@ function guruhniOl() {
   return guruhId;
 }
 
-// 🆕 Serverdagi git'siz o'rnatilgan botlar (BazisUsta, GPS) uchun "yangi versiya chiqdi": root skripti
+// 🆕 Serverdagi git'siz o'rnatilgan botlar (BazisUsta) uchun "yangi versiya chiqdi": root skripti
 // /usr/local/sbin/bot-yangila (sudo, faqat shu skript) GitHub'ni tekshiradi va yangilaydi.
-const SERVER_YANGILA = { bazis: 'bazis-usta', gps: 'gps-nazorat' };
+const SERVER_YANGILA = { bazis: 'bazis-usta' };
 const eslatilganYangi = {};
 
 async function yangilaSkript(id, amal) {
