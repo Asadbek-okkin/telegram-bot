@@ -120,19 +120,26 @@ function holatTugmalari() {
   ] };
 }
 
-// ---------------------------------------------------------------- Tablo (192.168.1.22) paneli
-// Buyruqlar admin kompyuter agenti orqali bajariladi (tablo_yoq = Wake-on-LAN, tablo_ochir = SSH).
+// ---------------------------------------------------------------- Tablo (.22) — .68 (doim yoniq) agenti orqali
+// Admin komp o'chiq bo'lsa ham ishlaydi: tablo-agent.ps1 .68 da /tablo-aloqa ga ulanadi (long-poll).
+let tAgentOxirgi = 0;          // .68 Tablo agenti oxirgi aloqa
+let tabloHolat = null;         // {tablo: bool}
+const tKutayotgan = new Set();
+let tNavbat = null;
+const tYuborilgan = new Map();
+const T_USHLASH_MS = 25 * 1000;
+function tabloAgentUlangan() { return tKutayotgan.size > 0 || Date.now() - tAgentOxirgi < 90 * 1000; }
+function tabloYoniq() { return !!(tabloHolat && tabloHolat.tablo); }
+
 function tabloMatni() {
-  const on = !!(pc && pc.tablo);
-  if (!yoniqmi() || !pc) return "📺 Tablo (devordagi ekran, 192.168.1.22)\n\n⚠️ Admin kompyuter o'chiq yoki ulanmagan — Tablo'ni boshqarib bo'lmaydi. Avval admin kompyuter yonishi kerak.";
-  return `📺 Tablo — devordagi ekran (192.168.1.22)\nHolat: ${on ? '🟢 YONIQ' : "🔴 O'CHIQ"}\n\n`
-    + "Yoqish/o'chirish admin kompyuter orqali bajariladi.\nHar kuni 8:00 da Tablo o'zi yonadi.";
+  if (!tabloAgentUlangan()) return "📺 Tablo (devordagi ekran, 192.168.1.22)\n\n⚠️ Tablo agenti (.68 doim yoniq server) ulanmagan — biroz keyin qayta urinib ko'ring.";
+  return `📺 Tablo — devordagi ekran (192.168.1.22)\nHolat: ${tabloYoniq() ? '🟢 YONIQ' : "🔴 O'CHIQ"}\n\n`
+    + "O'chirish/yoqish doim yoniq .68 server orqali — admin komp o'chiq bo'lsa ham ishlaydi.\nHar kuni 8:00 da Tablo o'zi yonadi.";
 }
 
 function tabloTugmalari() {
-  const on = !!(pc && pc.tablo);
-  const amal = (yoniqmi() && pc)
-    ? [on
+  const amal = tabloAgentUlangan()
+    ? [tabloYoniq()
       ? { text: "⏻ Tablo'ni o'chirish", callback_data: 'pc:tablo:ochir?' }
       : { text: '⚡ Tablo\'ni yoqish', callback_data: 'pc:tablo:yoq' }]
     : [];
@@ -140,6 +147,28 @@ function tabloTugmalari() {
     ...(amal.length ? [amal] : []),
     [{ text: '🔄 Yangilash', callback_data: 'pc:tablo' }, { text: '⬅️ Kompyuter', callback_data: 'pc:yangila' }],
   ] };
+}
+
+// .68 Tablo agenti bilan HTTP kanali (/tablo-aloqa)
+function tJavobBer(k, buyruq) {
+  clearTimeout(k.timer); tKutayotgan.delete(k);
+  try { k.res.writeHead(200, { 'Content-Type': 'application/json' }); k.res.end(JSON.stringify({ buyruq: buyruq || null })); } catch {}
+}
+function tabloBuyruqYubor(b) {
+  tNavbat = { ...b, id: crypto.randomBytes(6).toString('hex'), vaqt: Date.now() };
+  const k = tKutayotgan.values().next().value;
+  if (k) { const bn = tNavbat; tNavbat = null; tYuborilgan.set(bn.id, bn); tJavobBer(k, { id: bn.id, amal: bn.amal }); }
+  const id = tNavbat ? tNavbat.id : null;
+  setTimeout(() => {
+    if (tNavbat && tNavbat.id === id) { const b2 = tNavbat; tNavbat = null; tg.editMessageText(b2.chatId, b2.msgId, "Tablo agenti (.68) javob bermadi.", { reply_markup: tabloTugmalari() }).catch(() => {}); }
+  }, 60 * 1000);
+}
+async function tNatijaKeldi(n) {
+  const b = tYuborilgan.get(n.id); if (!b) return; tYuborilgan.delete(n.id);
+  const bosh = n.ok
+    ? (b.amal === 'yoq' ? "⚡ Tablo'ga uyg'otish signali yuborildi — 10-20 soniyada yonadi." : "⏻ Tablo o'chirildi.")
+    : `⚠️ Tablo: ${n.xato || "noma'lum xato"}`;
+  await tg.editMessageText(b.chatId, b.msgId, `${bosh}\n\n${tabloMatni()}`, { reply_markup: tabloTugmalari() });
 }
 
 // ---------------------------------------------------------------- agent bilan aloqa (HTTP)
@@ -236,6 +265,25 @@ function serverniBoshla() {
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ uygot }));
+    }
+    // Tablo agenti (.68 doim yoniq): Tablo'ni yoqish/o'chirish — admin kompdan mustaqil
+    if (req.method === 'POST' && req.url.replace(/\/+$/, '').endsWith('/tablo-aloqa')) {
+      if (!kalitTogri(req.headers['x-kalit'])) { res.writeHead(403); return res.end(); }
+      let s = '';
+      req.on('data', (c) => { s += c; if (s.length > 100000) req.destroy(); });
+      req.on('end', () => {
+        let body = {}; try { body = JSON.parse(s || '{}'); } catch {}
+        if (body.holat) tabloHolat = body.holat;
+        tAgentOxirgi = Date.now();
+        if (body.natija) tNatijaKeldi(body.natija).catch((e) => console.error('tablo natija:', e.message));
+        for (const eski of [...tKutayotgan]) tJavobBer(eski, null);
+        const k = { res, timer: null };
+        if (tNavbat) { const bn = tNavbat; tNavbat = null; tYuborilgan.set(bn.id, bn); tKutayotgan.add(k); return tJavobBer(k, { id: bn.id, amal: bn.amal }); }
+        k.timer = setTimeout(() => { tAgentOxirgi = Date.now(); tJavobBer(k, null); }, T_USHLASH_MS);
+        tKutayotgan.add(k);
+        res.on('close', () => { if (!res.writableEnded) { clearTimeout(k.timer); tKutayotgan.delete(k); } });
+      });
+      return;
     }
     if (req.method !== 'POST' || !req.url.replace(/\/+$/, '').endsWith('/aloqa')) {
       res.writeHead(404); return res.end();
@@ -358,20 +406,20 @@ async function handleCallback(cq) {
     await tg.answerCallbackQuery(cq.id);
     await tahrir(tabloMatni(), tabloTugmalari());
   } else if (data === 'pc:tablo:yoq') {
-    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq" }); return true; }
+    if (!tabloAgentUlangan()) { await tg.answerCallbackQuery(cq.id, { text: "Tablo agenti (.68) ulanmagan" }); await tahrir(tabloMatni(), tabloTugmalari()); return true; }
     await tg.answerCallbackQuery(cq.id, { text: "Yoqish signali yuborildi" });
     await tahrir("⏳ Tablo'ga uyg'otish signali yuborilyapti...");
-    buyruqYubor({ amal: 'tablo_yoq', chatId, msgId });
+    tabloBuyruqYubor({ amal: 'yoq', chatId, msgId });
   } else if (data === 'pc:tablo:ochir?') {
     await tg.answerCallbackQuery(cq.id);
     await tahrir("📺 Tablo o'chirilsinmi?", { inline_keyboard: [
       [{ text: "⏻ Ha, o'chir", callback_data: 'pc:tablo:ochir' }, { text: "Yo'q", callback_data: 'pc:tablo' }],
     ] });
   } else if (data === 'pc:tablo:ochir') {
-    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq" }); return true; }
+    if (!tabloAgentUlangan()) { await tg.answerCallbackQuery(cq.id, { text: "Tablo agenti (.68) ulanmagan" }); await tahrir(tabloMatni(), tabloTugmalari()); return true; }
     await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
     await tahrir("⏳ Tablo o'chirilyapti...");
-    buyruqYubor({ amal: 'tablo_ochir', chatId, msgId });
+    tabloBuyruqYubor({ amal: 'ochir', chatId, msgId });
   } else {
     await tg.answerCallbackQuery(cq.id);
   }
