@@ -116,6 +116,7 @@ function holatTugmalari() {
     [{ text: '🧩 VS Code', callback_data: 'cs:vs' }], // claude-sessiya.js
     quvvat,
     [{ text: '📺 Tablo (devor ekrani)', callback_data: 'pc:tablo' }],
+    ...(!uygotuvchiUlanganmi() ? [[{ text: '⚡ Serverni (.68) yoqish', callback_data: 'pc:server:yoq' }]] : []),
     [{ text: '🔄 Yangilash', callback_data: 'pc:yangila' }],
   ] };
 }
@@ -232,6 +233,10 @@ async function natijaKeldi(n) {
       ? (b.amal === 'tablo_yoq' ? "⚡ Tablo'ga uyg'otish signali yuborildi — 10-20 soniyada yonadi." : "⏻ Tablo o'chirildi.")
       : `⚠️ Tablo: ${n.xato || "noma'lum xato"}`;
     await tg.editMessageText(b.chatId, b.msgId, `${bosh}\n\n${tabloMatni()}`, { reply_markup: tabloTugmalari() });
+  } else if (b.amal === 'server_yoq') {
+    await tg.editMessageText(b.chatId, b.msgId, (n.ok
+      ? "⚡ .68 serverga uyg'otish signali yuborildi — 1-2 daqiqada yonadi."
+      : `⚠️ Server: ${n.xato || "noma'lum xato"}`) + "\n\n" + holatMatni(), { reply_markup: holatTugmalari() });
   }
 }
 
@@ -420,6 +425,11 @@ async function handleCallback(cq) {
     await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
     await tahrir("⏳ Tablo o'chirilyapti...");
     tabloBuyruqYubor({ amal: 'ochir', chatId, msgId });
+  } else if (data === 'pc:server:yoq') {
+    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq — uyg'ota olmaydi" }); return true; }
+    await tg.answerCallbackQuery(cq.id, { text: "Serverga signal yuborildi" });
+    await tahrir("⏳ .68 serverga uyg'otish signali yuborilyapti...");
+    buyruqYubor({ amal: 'server_yoq', chatId, msgId });
   } else {
     await tg.answerCallbackQuery(cq.id);
   }
