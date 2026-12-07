@@ -116,7 +116,9 @@ function holatTugmalari() {
     [{ text: '🧩 VS Code', callback_data: 'cs:vs' }], // claude-sessiya.js
     quvvat,
     [{ text: '📺 Tablo (devor ekrani)', callback_data: 'pc:tablo' }],
-    ...(!uygotuvchiUlanganmi() ? [[{ text: '⚡ Serverni (.68) yoqish', callback_data: 'pc:server:yoq' }]] : []),
+    ...(!uygotuvchiUlanganmi()
+      ? [[{ text: '⚡ Serverni (.68) yoqish', callback_data: 'pc:server:yoq' }]]
+      : [[{ text: "⏻ Serverni (.68) o'chirish", callback_data: 'pc:server:ochir?' }]]),
     [{ text: '🔄 Yangilash', callback_data: 'pc:yangila' }],
   ] };
 }
@@ -236,6 +238,10 @@ async function natijaKeldi(n) {
   } else if (b.amal === 'server_yoq') {
     await tg.editMessageText(b.chatId, b.msgId, (n.ok
       ? "⚡ .68 serverga uyg'otish signali yuborildi — 1-2 daqiqada yonadi."
+      : `⚠️ Server: ${n.xato || "noma'lum xato"}`) + "\n\n" + holatMatni(), { reply_markup: holatTugmalari() });
+  } else if (b.amal === 'server_ochir') {
+    await tg.editMessageText(b.chatId, b.msgId, (n.ok
+      ? "⏻ .68 server o'chirilyapti."
       : `⚠️ Server: ${n.xato || "noma'lum xato"}`) + "\n\n" + holatMatni(), { reply_markup: holatTugmalari() });
   }
 }
@@ -430,6 +436,16 @@ async function handleCallback(cq) {
     await tg.answerCallbackQuery(cq.id, { text: "Serverga signal yuborildi" });
     await tahrir("⏳ .68 serverga uyg'otish signali yuborilyapti...");
     buyruqYubor({ amal: 'server_yoq', chatId, msgId });
+  } else if (data === 'pc:server:ochir?') {
+    await tg.answerCallbackQuery(cq.id);
+    await tahrir("⏻ .68 serverni o'chirasizmi? (Tablo off/on .68 orqali ishlaydi — o'chirsangiz Tablo ham boshqarilmaydi)", { inline_keyboard: [
+      [{ text: "⏻ Ha, o'chir", callback_data: 'pc:server:ochir' }, { text: "Yo'q", callback_data: 'pc:yangila' }],
+    ] });
+  } else if (data === 'pc:server:ochir') {
+    if (!yoniqmi() || !pc) { await tg.answerCallbackQuery(cq.id, { text: "Admin kompyuter o'chiq — buyruq yuborolmaydi" }); return true; }
+    await tg.answerCallbackQuery(cq.id, { text: "O'chirish buyrug'i yuborildi" });
+    await tahrir("⏳ .68 server o'chirilyapti...");
+    buyruqYubor({ amal: 'server_ochir', chatId, msgId });
   } else {
     await tg.answerCallbackQuery(cq.id);
   }
