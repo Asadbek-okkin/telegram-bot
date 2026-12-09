@@ -172,9 +172,16 @@ function vaqtMatni(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// Jarayon chizig'i: har 3 ta harakatda bitta katak to'ladi (10 katak = 30 ta harakat).
+function chiziq(soni) {
+  const toldi = Math.min(10, Math.ceil(soni / 3));
+  return '▓'.repeat(toldi) + '░'.repeat(10 - toldi);
+}
+
 function harakatlarMatni(s) {
   if (!s.qadamlar || !s.qadamlar.length) return '';
-  return `\n\n🔧 Harakatlar (${s.qadamSoni || s.qadamlar.length} ta):\n${s.qadamlar.map((q) => `${q.b} ${q.m}`).join('\n')}`;
+  const soni = s.qadamSoni || s.qadamlar.length;
+  return `\n\n${chiziq(soni)} ${soni} ta harakat\n🔧 Oxirgi harakatlar:\n${s.qadamlar.map((q) => `${q.b} ${q.m}`).join('\n')}`;
 }
 
 function jarayonMatni(s, n, j, i) {
@@ -186,9 +193,13 @@ function jarayonTugat(sid, s) {
   const j = jarayonlar.get(sid);
   if (!j) return;
   jarayonlar.delete(sid);
-  const vaqt = vaqtMatni(Date.now() - j.boshlandi);
+  const ms = Date.now() - j.boshlandi;
+  const vaqt = vaqtMatni(ms);
+  const tez = ms < 60 * 1000; // 1 daqiqadan tez bitgan ish — ⚡, qolgani — 🎉
+  const sarlavha = tez ? `⚡ Chaqmoqdek! Bajarildi (${vaqt})` : `✅ Bajarildi (${vaqt})`;
   for (const n of j.xabarlar) {
-    tg.editMessageText(CHAT_ID, n.ackId, `✅ Bajarildi (${vaqt}) — javob pastda 👇\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
+    tg.editMessageText(CHAT_ID, n.ackId, `${sarlavha} — javob pastda 👇\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
+    if (n.asilId) tg.reaksiya(CHAT_ID, n.asilId, tez ? '⚡' : '🎉'); // topshirig'ingizga tabrik reaksiyasi
   }
 }
 
@@ -209,7 +220,7 @@ function navbatniOl(s) {
   if (yangi.length) {
     const j = jarayonlar.get(s.sid)
       || { boshlandi: Date.now(), xabarlar: [], iboraBosh: Math.floor(Math.random() * IBORALAR.length) };
-    j.xabarlar.push(...yangi.map((n) => ({ ackId: n.ackId, matn: n.matn })));
+    j.xabarlar.push(...yangi.map((n) => ({ ackId: n.ackId, matn: n.matn, asilId: n.asilId })));
     jarayonlar.set(s.sid, j);
     for (const n of yangi) tg.editMessageText(CHAT_ID, n.ackId, jarayonMatni(s, n, j, 0)).catch(() => {});
   }
@@ -425,9 +436,9 @@ async function bildir(s, xabar, qaydQil = true) {
   saqla();
 }
 
-function navbatgaQoy(s, text, ackId) {
+function navbatgaQoy(s, text, ackId, asilId) {
   s.navbat = s.navbat || [];
-  s.navbat.push({ matn: text, ackId });
+  s.navbat.push({ matn: text, ackId, asilId });
   saqla();
   kutuvchigaBer(s.sid);
 }
@@ -632,7 +643,7 @@ async function yubor(s, text, message) {
       ? "Claude hozir boshqa savolingizga javob kutyapti — avval o'sha savolga javob bering; xabar keyin yetkaziladi."
       : 'Claude bo\'sh turgan edi — hozir uyg\'otiladi.';
   const r = await tg.sendMessage(CHAT_ID, `📨 Yuborildi → ${nomi(s)}\n${qachonOladi}`, { reply_to_message_id: message.message_id });
-  navbatgaQoy(s, text, r && r.ok ? r.result.message_id : null);
+  navbatgaQoy(s, text, r && r.ok ? r.result.message_id : null, message.message_id);
 }
 
 // 1-bosqich (claude-savol'dan oldin): "✉️ yozish" bosilgan bo'lsa yoki "Claude ishni tugatdi" xabariga reply qilinsa.
