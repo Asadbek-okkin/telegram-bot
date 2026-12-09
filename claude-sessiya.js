@@ -151,7 +151,16 @@ function json(res, kod, obj) {
 // ⏳ Jonli holat: Claude xabarni olgach, tasdiq xabari o'zi yangilanib turadi («ishlayapti… 1:25»), tugagach «✅ Bajarildi».
 // Holat faqat xotirada (bot qayta ishga tushsa — eski xabarlar oxirgi holatida qoladi, hech narsa buzilmaydi).
 const jarayonlar = new Map(); // sid -> {boshlandi, xabarlar:[{ackId, matn}]}
-const NUQTALAR = ['⏳', '⌛'];
+// Kutayotganda zerikmaslik uchun: har 10 soniyada ibora almashadi (kompyuterdagi Claude spinner'i bilan bir xil ro'yxat).
+const IBORALAR = [
+  "🤔 O'ylayapman", "☕ Choy ichib o'ylayapman", '🔧 Gayka buraydapman', '🚀 Uchirayapman',
+  '🧠 Miyani qizdiryapman', '🔍 Qidiryapman', '🛠️ Ustaxonada ishlayapman', "🍉 Tarvuz so'yayapman",
+  '🐎 Ot choptiryapman', '🍞 Non yopyapman', '🫖 Choynak qaynatyapman', "🧩 Bo'laklarni teryapman",
+  '⚡ Tok ulayapman', '🎯 Nishonga olyapman', '📦 Qadoqlayapman', '🐢 Sekin-asta, lekin aniq',
+  '🧹 Supuryapman', '🔥 Qizitib yuboryapman', '😎 Hammasi nazoratda', '🍲 Osh damlayapman',
+  '🪄 Sehr qilyapman', '🧮 Hisoblayapman', "🛰️ Server bilan gaplashyapman", '🐛 Xato quvlayapman',
+  "💪 Zo'r beryapman",
+];
 
 function qisqaMatn(m) {
   const t = String(m || '').replace(/\[\[rasm:[0-9a-f]+\]\]/g, '🖼 rasm');
@@ -169,7 +178,8 @@ function harakatlarMatni(s) {
 }
 
 function jarayonMatni(s, n, j, i) {
-  return `${NUQTALAR[i % 2]} Claude ishlayapti… ${vaqtMatni(Date.now() - j.boshlandi)}\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
+  const ibora = IBORALAR[(j.iboraBosh + i) % IBORALAR.length];
+  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
 }
 
 function jarayonTugat(sid, s) {
@@ -197,7 +207,8 @@ function navbatniOl(s) {
   s.navbat = [];
   const yangi = x.filter((n) => n.ackId);
   if (yangi.length) {
-    const j = jarayonlar.get(s.sid) || { boshlandi: Date.now(), xabarlar: [] };
+    const j = jarayonlar.get(s.sid)
+      || { boshlandi: Date.now(), xabarlar: [], iboraBosh: Math.floor(Math.random() * IBORALAR.length) };
     j.xabarlar.push(...yangi.map((n) => ({ ackId: n.ackId, matn: n.matn })));
     jarayonlar.set(s.sid, j);
     for (const n of yangi) tg.editMessageText(CHAT_ID, n.ackId, jarayonMatni(s, n, j, 0)).catch(() => {});
