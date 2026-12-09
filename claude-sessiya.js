@@ -158,7 +158,7 @@ const IBORALAR = [
   '🐎 Ot choptiryapman', '🍞 Non yopyapman', '🫖 Choynak qaynatyapman', "🧩 Bo'laklarni teryapman",
   '⚡ Tok ulayapman', '🎯 Nishonga olyapman', '📦 Qadoqlayapman', '🐢 Sekin-asta, lekin aniq',
   '🧹 Supuryapman', '🔥 Qizitib yuboryapman', '😎 Hammasi nazoratda', '🍲 Osh damlayapman',
-  '🪄 Sehr qilyapman', '🧮 Hisoblayapman', "🛰️ Server bilan gaplashyapman", '🐛 Xato quvlayapman',
+'🧮 Hisoblayapman', "🛰️ Server bilan gaplashyapman", '🐛 Xato quvlayapman',
   "💪 Zo'r beryapman",
 ];
 
