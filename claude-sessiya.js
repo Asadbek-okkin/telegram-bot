@@ -153,8 +153,8 @@ function json(res, kod, obj) {
 const jarayonlar = new Map(); // sid -> {boshlandi, xabarlar:[{ackId, matn}]}
 // Kutayotganda zerikmaslik uchun: har 10 soniyada ibora almashadi (kompyuterdagi Claude spinner'i bilan bir xil ro'yxat).
 const IBORALAR = [
-  "🤔 O'ylayapman", "☕ Choy ichib o'ylayapman", '🔧 Gayka buraydapman', '🚀 Uchirayapman',
-  '🧠 Miyani qizdiryapman', '🔍 Qidiryapman', '🛠️ Ustaxonada ishlayapman', "🍉 Tarvuz so'yayapman",
+  "🤔 O'ylayapman", "☕ Choy ichib o'ylayapman", '🔧 Gayka burayapman', '🚀 Uchiryapman',
+  '🧠 Miyani qizdiryapman', '🔍 Qidiryapman', '🛠️ Ustaxonada ishlayapman', "🍉 Tarvuz so'yyapman",
   '🐎 Ot choptiryapman', '🍞 Non yopyapman', '🫖 Choynak qaynatyapman', "🧩 Bo'laklarni teryapman",
   '⚡ Tok ulayapman', '🎯 Nishonga olyapman', '📦 Qadoqlayapman', '🐢 Sekin-asta, lekin aniq',
   '🧹 Supuryapman', '🔥 Qizitib yuboryapman', '😎 Hammasi nazoratda', '🍲 Osh damlayapman',
