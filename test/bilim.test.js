@@ -225,21 +225,6 @@ test('egasi reply qilib /ishonchli desa - o\'sha odam to\'liq javob oladi, lekin
   assert.strictEqual(sessiyaStub.kuzatuvchigaBuyruq.length >= 0, true);
 });
 
-test('kompyuter (akkaunt) ulangan bo\'lsa guruh suhbatini bot emas akkaunt qiladi - bot jim', async () => {
-  yangiPapka();
-  const gt = require('../guruh-topshiriq');
-  let chaqirildi = false;
-  stub('miya.js', { fikrla: async () => { chaqirildi = true; return 'salom'; } });
-  sessiyaStub.vsUlanganmi = () => true;
-  assert.strictEqual(await gt.handleGroupMessage(xabar('@claude_asadbek_bot salom', { id: 79, first_name: 'Jasur' })), false);
-  assert.strictEqual(chaqirildi, false);
-  sessiyaStub.vsUlanganmi = () => false; // kompyuter o'chiq - bot o'zi gaplashadi (guruh jim qolmasin)
-  await gt.handleGroupMessage(xabar('@claude_asadbek_bot salom', { id: 80, first_name: 'Jasur' }));
-  assert.strictEqual(chaqirildi, true);
-  delete sessiyaStub.vsUlanganmi;
-  stub('miya.js', { fikrla: async () => miyaJavob });
-});
-
 // ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
 test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
   yangiPapka();

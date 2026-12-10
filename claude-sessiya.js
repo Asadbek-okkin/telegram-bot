@@ -815,4 +815,4 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { vsUlanganmi, rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };
