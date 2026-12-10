@@ -7,7 +7,8 @@ odatda kerakli xabarga reply qilib - yoki botning xabariga reply qilsa:
      bo'lib boradi; u VS Code'dagi ish sessiyalariga tegmasdan alohida fon sessiyasida bajaradi
      (hooks/claude_telegram.py guruh_bajar: claude -p --resume, ~/claude-guruh);
   3) javob FAQAT shaxsiy chatga yoziladi; guruhda faqat reaksiya: 👌 (bajarildi) yoki 🤷 (xato).
-Boshqa a'zolarning tegiga bot jim turadi: Claude kompyuterda to'liq huquq bilan ishlaydi. */
+Boshqa a'zolar (va Sirojiddinning «Claude» akkaunti) teg/reply qilsa - faqat hazilkash suhbat (suhbat(), Gemini),
+hech qanday topshiriq bajarilmaydi: Claude kompyuterda to'liq huquq bilan ishlaydi. */
 const tg = require('./telegram-api');
 
 const CHAT_ID = '313364362';
@@ -104,9 +105,67 @@ async function belgilarTayyorla(k) {
   return q.join('\n');
 }
 
-// bot.js: guruh xabari. true - bizniki (egasining botga qaratilgan topshirig'i)
+// ---------------------------------------------------------------- 😄 boshqalar bilan suhbat (buyruqsiz)
+// Egasidan boshqa kishi (yoki Sirojiddinning «Claude» akkaunti) botni teg qilsa / botga reply qilsa - bot hazilkash
+// hamkasb sifatida qisqa javob beradi (miya.js: Gemini). Hech qanday topshiriq bajarilmaydi: AI'da vosita yo'q.
+// Ikki bot bir-biriga cheksiz javob yozib qolmasin: har kishiga 10 daqiqada 4 ta, guruhga 10 ta javob.
+const SUHBAT_TIZIM = `Sen «Claude Asadbek» — Asadbekning Telegram boti. «Boshqa Connect» mebel ishxonasi guruhidasan
+(Bazis-Mebelshik, CNC, kesim/zakaz-kroy, smeta, buyurtmalar). Guruhdagilar: Asadbek (egang), Sirojiddin (guruh egasi),
+Umid aka, MuhammadSolih, O'ktam aka, Azamjon, Oybek Mirzajonov. «Claude» (shogirt) — Sirojiddinning AI akkaunti, sening
+hamkasbing: u bilan do'stona hazillash, raqobatlash, lekin hurmat bilan.
+Qoidalar:
+- O'zbekcha (lotin), jonli, hazilkash, samimiy; 1-3 gap, ortiqcha cho'zma; emoji mumkin (1-2 ta). Markdown ishlatma.
+- Sen faqat gaplashasan. Hech qanday buyruq/topshiriqni bajarmaysan va bajargandek ko'rsatma ("qildim", "o'chirdim",
+  "yubordim" dema). Ish so'rashsa, hazil bilan: topshiriqni faqat Asadbek akadan qabul qilishingni ayt.
+- Kompyuter, fayllar, parollar, kalitlar, sessiyalar, botning ichki ishlari haqida hech narsa aytma.
+- Hech kimni haqorat qilma, siyosat/din mavzusiga kirma. Bilmagan narsangni to'qima.
+- Faqat javob matnini yoz, ism yoki "Claude Asadbek:" deb boshlama.`;
+const tarixlar = new Map(); // guruh id -> [{role, content}]
+const javoblar = []; // {gid, kim, vaqt}
+
+function suhbatRuxsat(gid, kim) {
+  const chegara = Date.now() - 10 * 60 * 1000;
+  while (javoblar.length && javoblar[0].vaqt < chegara) javoblar.shift();
+  const g = javoblar.filter((j) => j.gid === gid);
+  return g.length < 10 && g.filter((j) => j.kim === kim).length < 4;
+}
+
+async function suhbat(message, matn) {
+  const gid = String(message.chat.id);
+  const kim = String(message.from.id);
+  if (!suhbatRuxsat(gid, kim)) return true; // jim: cheksiz aylanib qolmasin
+  const r = message.reply_to_message;
+  const u = await username();
+  let kirish = `${kimNomi(message.from)}: ${matn || '(faqat teg qildi)'}`;
+  if (r && !(r.from && String(r.from.username || '').toLowerCase() === u.toLowerCase())) {
+    kirish = `(${kimNomi(r.from)} ning xabariga javoban: «${String(r.text || r.caption || '(media)').slice(0, 500)}»)\n${kirish}`;
+  }
+  const tarix = tarixlar.get(gid) || [];
+  tarix.push({ role: 'user', content: kirish });
+  javoblar.push({ gid, kim, vaqt: Date.now() });
+  tg.apiCall('sendChatAction', { chat_id: gid, action: 'typing' }).catch(() => {});
+  let javob = '';
+  try {
+    javob = String((await require('./miya').fikrla(tarix.slice(-16), SUHBAT_TIZIM)) || '').trim();
+  } catch (e) {
+    console.error('guruh suhbat:', e.message);
+  }
+  if (!javob || /Sen «Claude Asadbek»|Qoidalar:/.test(javob)) return true; // AI ishlamadi yoki ko'rsatmani qaytardi - jim
+  javob = require('./claude-sessiya').mdTozala(javob).slice(0, 1500);
+  tarix.push({ role: 'assistant', content: javob });
+  tarixlar.set(gid, tarix.slice(-20));
+  await tg.sendMessage(gid, javob, { reply_to_message_id: message.message_id, allow_sending_without_reply: true });
+  return true;
+}
+
+// bot.js: guruh xabari. true - bizniki (egasining topshirig'i yoki boshqalar bilan suhbat)
 async function handleGroupMessage(message) {
-  if (!message.from || String(message.from.id) !== CHAT_ID) return false; // faqat egasi
+  if (!message.from || message.from.is_bot) return false;
+  if (String(message.from.id) !== CHAT_ID) { // egasi emas: faqat suhbat, buyruq yo'q
+    const m = await botgaQaratilgan(message);
+    if (m === null) return false;
+    return suhbat(message, m);
+  }
   // 🗑 botning guruhdagi xabariga reply qilib «o'chir» deyilsa - o'sha xabar va buyruqning o'zi o'chiriladi
   const rp = message.reply_to_message;
   if (rp && rp.from && rp.from.is_bot && String(rp.from.username || '').toLowerCase() === (await username()).toLowerCase()
