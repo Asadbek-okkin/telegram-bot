@@ -61,6 +61,13 @@ async function botgaQaratilgan(message) {
   return null;
 }
 
+// «o'chir», «@bot shu xabarni o'chir», «şu habarni oçir» (turkcha klaviatura), «/ochir», «удали» - qisqa buyruq
+function ochirishmi(text, u) {
+  const t = String(text || '').replace(new RegExp(`@${u}\\b`, 'ig'), '').toLowerCase()
+    .replace(/ş/g, 'sh').replace(/ç/g, 'ch').replace(/['‘’`ʻʼ]/g, '').trim();
+  return t.length <= 40 && /(^|[\s/])(ochir|delete|del$|удали)/.test(t);
+}
+
 function sarlavha(k) {
   let m = `👥 «${k.guruh}»\n💬 ${k.matn || '(faqat teg — topshiriq reply qilingan xabarda)'}`;
   if (k.reply) m += `\n↩️ ${k.reply.kim}: ${(k.reply.matn || '(matnsiz)').slice(0, 300)}`;
@@ -103,7 +110,7 @@ async function handleGroupMessage(message) {
   // 🗑 botning guruhdagi xabariga reply qilib «o'chir» deyilsa - o'sha xabar va buyruqning o'zi o'chiriladi
   const rp = message.reply_to_message;
   if (rp && rp.from && rp.from.is_bot && String(rp.from.username || '').toLowerCase() === (await username()).toLowerCase()
-    && /^\s*(\/?o['‘’`ʻ]?chir|\/del|delete|удали)/i.test(String(message.text || ''))) {
+    && ochirishmi(message.text, await username())) {
     const r1 = await tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: rp.message_id }).catch(() => null);
     await tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => null);
     if (!r1 || !r1.ok) await tg.sendMessage(CHAT_ID, `🗑 «${message.chat.title || 'guruh'}»dagi xabarni o'chirib bo'lmadi: ${(r1 && r1.description) || 'xato'} (botda «xabarlarni o'chirish» huquqi bormi?)`);
