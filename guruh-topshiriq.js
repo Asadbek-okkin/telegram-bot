@@ -212,8 +212,62 @@ async function gapOch(gid, mavzu) {
   await tg.sendMessage(gid, javob, rid ? { reply_to_message_id: rid, allow_sending_without_reply: true } : {});
 }
 
+// ---------------------------------------------------------------- 👋 /tanishtir (shaxsiy chatda, faqat egasi)
+// Bot o'zi ko'rgan guruhlar ro'yxati (data/guruhlar-royxat.json) -> tugma bosilsa o'sha guruhga tanishtiruv xabari.
+const ROYXAT_FAYL = require('path').join(__dirname, 'data', 'guruhlar-royxat.json');
+let royxat = {};
+try { royxat = JSON.parse(require('fs').readFileSync(ROYXAT_FAYL, 'utf8')) || {}; } catch {}
+function guruhniEsla(chat) {
+  const id = String(chat.id);
+  if (royxat[id] === (chat.title || 'guruh')) return;
+  royxat[id] = chat.title || 'guruh';
+  try {
+    require('fs').mkdirSync(require('path').dirname(ROYXAT_FAYL), { recursive: true });
+    require('fs').writeFileSync(ROYXAT_FAYL, JSON.stringify(royxat));
+  } catch (e) { console.error('guruhlar ro\'yxati:', e.message); }
+}
+
+const TANISHTIRUV = `👋 Assalomu alaykum! Men — Claude Asadbek, Asadbek akaning AI yordamchisiman 🤖
+
+Men bilan qanday gaplashiladi:
+• meni teg qiling: @claude_asadbek_bot va gapingizni yozing;
+• yoki mening xabarimga reply qiling;
+• yoki nomimni ayting: «Claude Asadbek», «Asadbekning boti», «Claude'ingiz».
+
+Suhbatlashaman, hazillashaman, savollaringizga javob berishga harakat qilaman 😊
+⚠️ Topshiriq va buyruqlarni faqat Asadbek akadan qabul qilaman.
+🤝 Oddiy «Claude» — Sirojiddin akaning AI'i, mening hamkasbim.`;
+
+async function handleText(chatId, text) {
+  if (String(chatId) !== CHAT_ID || !/^\/tanishtir(@\w+)?$/i.test(String(text).trim())) return false;
+  const q = Object.entries(royxat).map(([id, nom]) => [{ text: `👥 ${nom.slice(0, 40)}`, callback_data: `gt:tan:${id}` }]);
+  if (!q.length) {
+    await tg.sendMessage(CHAT_ID, "Bot hali birorta guruhda xabar ko'rmagan. Guruhda kimdir bir marta yozgach, /tanishtir ni qayta yuboring.");
+    return true;
+  }
+  if (q.length > 1) q.push([{ text: '📣 Hammasiga', callback_data: 'gt:tan:hammasi' }]);
+  await tg.sendMessage(CHAT_ID, `Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: { inline_keyboard: q } });
+  return true;
+}
+
+async function handleCallback(cq) {
+  const data = cq.data || '';
+  if (!data.startsWith('gt:tan:')) return false;
+  const kim = data.slice(7);
+  const idlar = kim === 'hammasi' ? Object.keys(royxat) : [kim];
+  const natija = [];
+  for (const id of idlar) {
+    const r = await tg.sendMessage(id, TANISHTIRUV);
+    natija.push(`${r && r.ok ? '✅' : '⚠️'} ${royxat[id] || id}${r && !r.ok ? ` — ${r.description || 'xato'}` : ''}`);
+  }
+  await tg.answerCallbackQuery(cq.id, { text: 'Yuborildi' });
+  await tg.editMessageText(CHAT_ID, cq.message.message_id, `👋 Tanishtiruv:\n${natija.join('\n')}`);
+  return true;
+}
+
 // bot.js: guruh xabari. true - bizniki (egasining topshirig'i yoki boshqalar bilan suhbat)
 async function handleGroupMessage(message) {
+  if (message.chat) guruhniEsla(message.chat);
   if (!message.from || message.from.is_bot) return false;
   if (String(message.from.id) !== CHAT_ID && message.from.first_name === 'Claude') { // Sirojiddinning AI akkaunti
     oxirgiClaude.set(String(message.chat.id), message.message_id, message.from.username);
@@ -292,4 +346,4 @@ async function handleGroupMessage(message) {
   return true;
 }
 
-module.exports = { handleGroupMessage };
+module.exports = { handleGroupMessage, handleText, handleCallback };

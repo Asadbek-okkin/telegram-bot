@@ -274,6 +274,7 @@ async function handleText(text) {
   if (await require('./miya').handleText(CHAT_ID, text)) return; // 🧠 /miya, /miya_ulash, /miya_gemini
   if (await require('./klaviatura').handleText(CHAT_ID, text)) return; // ⌨️ Sof Özbek klaviatura APK
   if (await require('./klaviatura-xizmat').handleText(CHAT_ID, text)) return; // ⌨️ /klaviatura_hisobot, /lugat_ochir
+  if (await require('./guruh-topshiriq').handleText(CHAT_ID, text)) return; // 👋 /tanishtir - guruhlarga o'zini tanishtirish
   if (await moderator.handleText(text)) return;
   switch (text) {
     case "💡 G'oya yozaman":
@@ -376,6 +377,7 @@ async function pollLoop() {
           joriyOffset = offset;
           if (update.callback_query) {
             const cq = update.callback_query;
+            if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./guruh-topshiriq').handleCallback(cq))) continue; // 👋 /tanishtir tugmalari
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSavol.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSessiya.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await statistika.handleCallback(cq))) continue;
