@@ -11,7 +11,21 @@ const stub = (nom, exp) => {
 };
 stub('telegram-api.js', { apiCall: async () => ({ ok: true }), sendMessage: async () => ({ ok: true }), editMessageText: async () => ({ ok: true }), answerCallbackQuery: async () => ({}), reaksiya: async () => {} });
 stub('statistika.js', { qayd: () => {} });
+process.env.CLAUDE_SESSIYA_FAYL = path.join(require('os').tmpdir(), `cs-sinov-${process.pid}.json`);
 const cs = require('../claude-sessiya');
+
+// Hook'ning /holat yoki /kut so'rovi: javob JSON'ini qaytaradi
+function sorov(yol, tana) {
+  return new Promise((resolve) => {
+    const req = new EventEmitter();
+    Object.assign(req, { method: 'POST', url: '/claude-pc' + yol, headers: { 'x-kalit': 'k' } });
+    const res = new EventEmitter();
+    Object.assign(res, { writableEnded: false, writeHead() {}, end(s) { this.writableEnded = true; resolve(JSON.parse(s || '{}')); } });
+    cs.handleHttp(req, res, () => true);
+    req.emit('data', JSON.stringify(tana));
+    req.emit('end');
+  });
+}
 
 // Kuzatuvchining bitta /vs-kut so'rovi: javobda kelgan buyruqni qaytaradi
 function vsKut() {
@@ -70,4 +84,41 @@ test('jonli karta tushunarli: soxta jarayon chizig\'i yo\'q, sessiya nomi belgil
   assert.doesNotMatch(m, /[▓░]/);
   assert.match(m, /🗂 Sessiya: Guruh boti buyruqlari/);
   assert.match(m, /🔧 Bajarilgan harakatlar: 1 ta/);
+});
+
+test('bo\'sh sessiya xabarni olib uyg\'onmasa - xabar yo\'qolmaydi, navbatga qaytadi va ogohlantiriladi', async () => {
+  const sid = '11111111-1111-1111-1111-111111111111';
+  await sorov('/holat', { sid, holat: 'tayyor', mavzu: 'SSH tunnel' });
+  cs._sinov.navbatgaQoy(cs._sinov.sessiya(sid), 'vazifa 1', null, null);
+  const r = await sorov('/kut', { sid });
+  assert.deepStrictEqual(r.xabarlar, ['vazifa 1']);
+  // 2 daqiqa o'tdi, sessiya ishlay boshlamadi (uyg'onmadi)
+  const ogoh = cs.yetkazishTekshir(Date.now() + 120000);
+  assert.deepStrictEqual(ogoh, [sid]);
+  assert.deepStrictEqual(cs._sinov.sessiya(sid).navbat.map((n) => n.matn), ['vazifa 1']);
+  // uyg'onmagan sessiyaning kutuvchisiga qayta berilmaydi (aylanib qolmasin)...
+  const r2 = await Promise.race([sorov('/kut', { sid }), new Promise((ok) => setTimeout(() => ok('ushlandi'), 200))]);
+  assert.strictEqual(r2, 'ushlandi');
+  // ...sessiya ishlay boshlaganda (PostToolUse) xabar yetadi
+  const r3 = await sorov('/holat', { sid, holat: 'ishlayapti', ol: true });
+  assert.deepStrictEqual(r3.xabarlar, ['vazifa 1']);
+});
+
+test('sessiya xabarni olib asbobsiz javob bersa (faqat Stop + javob) - ogohlantirish yo\'q', async () => {
+  const sid = '33333333-3333-3333-3333-333333333333';
+  await sorov('/holat', { sid, holat: 'tayyor' });
+  cs._sinov.navbatgaQoy(cs._sinov.sessiya(sid), 'salom', null, null);
+  await sorov('/kut', { sid });
+  await sorov('/holat', { sid, holat: 'tayyor', xabar: 'Va alaykum assalom', ol: true });
+  assert.deepStrictEqual(cs.yetkazishTekshir(Date.now() + 120000), []);
+});
+
+test('sessiya xabarni olib ishlay boshlasa - ogohlantirish yo\'q', async () => {
+  const sid = '22222222-2222-2222-2222-222222222222';
+  await sorov('/holat', { sid, holat: 'tayyor' });
+  cs._sinov.navbatgaQoy(cs._sinov.sessiya(sid), 'vazifa 2', null, null);
+  await sorov('/kut', { sid });
+  await sorov('/holat', { sid, holat: 'ishlayapti' });
+  assert.deepStrictEqual(cs.yetkazishTekshir(Date.now() + 120000), []);
+  assert.deepStrictEqual(cs._sinov.sessiya(sid).navbat, []);
 });

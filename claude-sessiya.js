@@ -13,8 +13,9 @@ const statistika = require('./statistika');
 const CHAT_ID = '313364362';
 const TUGMA = '🤖 Claude Code';
 const KEYBOARD_ROWS = [[TUGMA]];
-const FAYL = path.join(__dirname, 'data', 'claude-sessiyalar.json');
+const FAYL = process.env.CLAUDE_SESSIYA_FAYL || path.join(__dirname, 'data', 'claude-sessiyalar.json');
 const USHLASH_MS = 25 * 1000;
+const UYGONISH_MS = 90 * 1000; // bo'sh sessiya xabarni olgach shuncha ichida ishlay boshlamasa - uyg'onmadi
 const UNUTISH_MS = 24 * 60 * 60 * 1000; // shuncha jim sessiya ro'yxatdan o'chadi
 const JIM_MS = 15 * 60 * 1000; // "ishlayapti" holatida shuncha xabarsiz - shubhali
 
@@ -211,9 +212,12 @@ setInterval(() => { // har 10 soniyada ishlayotgan xabarlarni yangilaymiz (Teleg
   }
 }, 10000).unref(); // bot jarayonini (va sinovlarni) faqat shu taymer ushlab turmasin
 
-function navbatniOl(s) {
+// Bo'sh sessiyaga (Stop hook kutishi orqali) berilgan xabar: sessiya uyg'onib ishlay boshlaguncha «yetkazildi»
+// deb saqlanadi. Uyg'onmasa (hook jarayoni o'lik Claude'dan qolgan, VS Code qayta yuklangan...) - navbatga qaytadi.
+function navbatniOl(s, kutishga = false) {
   const x = s.navbat || [];
   s.navbat = [];
+  if (kutishga && x.length) s.yetkazildi = { vaqt: Date.now(), navbat: [...((s.yetkazildi && s.yetkazildi.navbat) || []), ...x] };
   const yangi = x.filter((n) => n.ackId);
   if (yangi.length) {
     const j = jarayonlar.get(s.sid)
@@ -228,13 +232,37 @@ function navbatniOl(s) {
 function kutuvchigaBer(sid) {
   const set = kutuvchilar.get(sid);
   const s = sessiyalar[sid];
-  if (!set || !set.size || !s || !(s.navbat || []).length) return;
+  if (!set || !set.size || !s || s.uygonmadi || !(s.navbat || []).length) return;
   const k = [...set][0];
   set.delete(k);
   clearTimeout(k.timer);
-  json(k.res, 200, { xabarlar: navbatniOl(s) });
+  json(k.res, 200, { xabarlar: navbatniOl(s, true) });
   saqla();
 }
+
+function uygondi(s) {
+  delete s.yetkazildi;
+  delete s.uygonmadi;
+}
+
+// Har 15 s: xabarni olib ham ishlay boshlamagan sessiyalar - xabar navbatga qaytadi, egasi ogohlantiriladi.
+// Bunday sessiyaning kutuvchisiga qayta berilmaydi; sessiya ishlay boshlaganda (PostToolUse) oladi.
+function yetkazishTekshir(hozir = Date.now()) {
+  const ogoh = [];
+  for (const s of Object.values(sessiyalar)) {
+    const y = s.yetkazildi;
+    if (!y || hozir - y.vaqt < UYGONISH_MS) continue;
+    s.navbat = [...y.navbat, ...(s.navbat || [])];
+    delete s.yetkazildi;
+    s.uygonmadi = true;
+    ogoh.push(s.sid);
+    tg.sendMessage(CHAT_ID, `⚠️ «${nomi(s)}» sessiyasi uyg'onmadi — xabaringiz yo'qolmadi, navbatda turibdi.\n`
+      + "Sessiya keyingi harakatida oladi. Tezlashtirish uchun kompyuterda VS Code'da shu sessiyani ochib istalgan xabar yozing.").catch(() => {});
+  }
+  if (ogoh.length) saqla();
+  return ogoh;
+}
+setInterval(() => yetkazishTekshir(), 15000).unref();
 
 // Kompyuterdagi Claude Code'ning o'z ro'yxati (~/.claude/sessions): ochiq sessiyalarning to'liq to'plami.
 // Unda yo'q sessiya - yopilgan; bor, lekin serverda yo'q - hook hali ishlamagan sessiya (qo'shiladi).
@@ -252,6 +280,7 @@ function royxatniMoslash(royxat) {
     if (r.mavzu) s.mavzu = String(r.mavzu).slice(0, 120);
     const yangi = r.holat;
     const ozgardi = s.holat !== yangi && !(s.holat === 'kutyapti' && yangi === 'ishlayapti');
+    if (yangi === 'ishlayapti') uygondi(s); // Claude Code'ning o'zi «busy» dedi - uyg'ongan
     if (!s.holat || ozgardi) {
       s.holat = yangi;
       s.izoh = '';
@@ -391,6 +420,8 @@ function holatKeldi(b) {
   s.loyiha = String(b.loyiha || s.loyiha || 'loyiha').slice(0, 80);
   if (b.mavzu) s.mavzu = String(b.mavzu).slice(0, 120);
   if (b.holat) s.holat = b.holat;
+  // sessiya ishlayapti yoki navbatdagi javobini tugatdi (Stop + xabar) - tirik, berilgan xabarlar qabul qilingan
+  if (b.holat === 'ishlayapti' || b.xabar) uygondi(s);
   s.izoh = b.izoh ? String(b.izoh).slice(0, 80) : '';
   s.oxirgi = Date.now();
   // 🔧 Claude'ning oxirgi harakatlari (VS Code panelidagidek): [{b: belgi, m: matn}] + jami soni
@@ -403,7 +434,8 @@ function holatKeldi(b) {
   // Claude javobini yubordi (tayyor/kutyapti + natija) — avvalgi «ishlayapti» xabarlari «✅ Bajarildi» bo'ladi;
   // shu hisobotda yangi xabar olinsa (b.ol) — u uchun yangi jarayon pastda boshlanadi
   if (b.xabar && b.holat && b.holat !== 'ishlayapti') jarayonTugat(sid, s);
-  const xabarlar = b.ol ? navbatniOl(s) : [];
+  // ishlayotgan sessiya (PostToolUse) xabarni shu zahoti oladi; tayyor (Stop hook) - uyg'onishi kerak, kuzatiladi
+  const xabarlar = b.ol && !(s.uygonmadi && b.holat !== 'ishlayapti') ? navbatniOl(s, b.holat !== 'ishlayapti') : [];
   saqla();
   if (b.bildir) bildir(s, String(b.xabar || '')).catch((e) => console.error('claude-sessiya bildir:', e.message));
   return { xabarlar };
@@ -455,11 +487,12 @@ function navbatgaQoy(s, text, ackId, asilId) {
 function kut(b, res) {
   const sid = String(b.sid || '');
   const s = sessiyalar[sid];
-  if (s && (s.navbat || []).length) { json(res, 200, { xabarlar: navbatniOl(s) }); return saqla(); }
+  if (s && !s.uygonmadi && (s.navbat || []).length) { json(res, 200, { xabarlar: navbatniOl(s, true) }); return saqla(); }
   if (!kutuvchilar.has(sid)) kutuvchilar.set(sid, new Set());
   const set = kutuvchilar.get(sid);
   const k = { res, timer: null };
   k.timer = setTimeout(() => { set.delete(k); json(res, 200, { xabarlar: [] }); }, USHLASH_MS);
+  k.timer.unref();
   set.add(k);
   res.on('close', () => { if (!res.writableEnded) { clearTimeout(k.timer); set.delete(k); } });
 }
@@ -815,4 +848,5 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni };
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir,
+  _sinov: { navbatgaQoy, sessiya: (sid) => sessiyalar[sid] } };

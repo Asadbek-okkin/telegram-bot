@@ -564,11 +564,35 @@ def rejim_holat(inp):
             chiqar({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": telegram_matni(xabarlar)}})
 
 
+def sessiya_egasi(sid):
+    """sessions/<pid>.json dan shu sid'ning tirik Claude jarayoni: (pid, procStart) yoki None."""
+    papka = os.path.join(CLAUDE_PAPKA, "sessions")
+    try:
+        fayllar = [x for x in os.listdir(papka) if x.endswith(".json")]
+    except Exception:
+        return None
+    for x in fayllar:
+        try:
+            with open(os.path.join(papka, x), encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if d.get("sessionId") == sid and jarayon_tirikmi(d.get("pid", 0), d.get("procStart")):
+            return d.get("pid"), d.get("procStart")
+    return None
+
+
 def rejim_kutish(inp):
     """Stop hodisasi, fonda (async + asyncRewake). Telegram'dan xabar kelsa - exit 2 bilan Claude'ni uyg'otadi."""
     sid = sid_of(inp)
     if not sid:
         return
+    # Kutish faqat o'z Claude jarayoni tirik ekan davom etadi: VS Code qayta yuklansa/sessiya yopilsa yetim
+    # qolgan kutish Telegram xabarini olib, uyg'otadigan hech kimi yo'qligidan yo'qotib qo'yardi.
+    egasi = sessiya_egasi(sid)
+
+    def egasi_tirik():
+        return egasi is None or jarayon_tirikmi(egasi[0], egasi[1])
     uzoq = uzoqdami(BILDIR_MIN) or telegramdanmi(sid)
     xabarlar = holat_yubor(inp, "tayyor", ol=True, bildir=uzoq, xabar=oxirgi_xabar(inp), timeout=10)
     belgi = uuid.uuid4().hex
@@ -598,7 +622,7 @@ def rejim_kutish(inp):
 
     oxir = time.time() + KUTISH_MAX_S
     oxirgi_royxat = time.time()
-    while not xabarlar and time.time() < oxir and menikimi():
+    while not xabarlar and time.time() < oxir and menikimi() and egasi_tirik():
         if time.time() - oxirgi_royxat > 60:  # bo'sh turgan paytda ham ro'yxat (boshqa sessiyalar holati) yangilanib tursin
             oxirgi_royxat = time.time()
             r = jonli_sessiyalar()
