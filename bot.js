@@ -349,7 +349,7 @@ async function shaxsiyXabar(message) {
   if (message.text && require('./guruh-topshiriq').kutyaptimi() && (await require('./guruh-topshiriq').handleText(CHAT_ID, message.text))) return 'ok';
   if (message.text && (await claudeSessiya.handleMessage(message))) return 'ok';
   // 💡 G'oya / mavzu / autopost soati kutilayotgan bo'lsa — matn o'sha yerga ketadi, «oxirgi Claude sessiyasi»ga emas
-  const javobKutilyapti = awaitingIdea || moderator.kutyaptimi();
+  const javobKutilyapti = awaitingIdea || moderator.kutyaptimi() || agentlar.kutyaptimi();
   if (message.text && !javobKutilyapti && (await claudeSavol.handleMessage(message))) return 'ok';
   if (message.text && !javobKutilyapti && (await claudeSessiya.handleFallback(message))) return 'ok';
   // 🖼 skrinshot + izoh -> Claude sessiyasiga (reply / ochiq karta / tanlash); sessiya yo'q bo'lsa - kanal posti

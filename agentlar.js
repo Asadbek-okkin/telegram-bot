@@ -21,7 +21,7 @@ const miya = require('./miya'); // 🧠 almashtiriladigan miya (Gemini yoki yang
 const statistika = require('./statistika');
 
 const FAYL = path.join(__dirname, 'data', 'agentlar.json');
-const MAJLIS_FAYL = path.join(__dirname, 'data', 'majlis.json');
+const MAJLIS_FAYL = process.env.MAJLIS_FAYL || path.join(__dirname, 'data', 'majlis.json');
 
 const STANDART = {
   claude: { nomi: 'Claude Asadbek', belgi: '🧠', ish: "jamoa boshlig'i: botlar holati, statistika, umumiy savollarga javob, rejalashtirish, xulosa, tekshiruv" },
@@ -228,21 +228,42 @@ function start(chatId, guruhFn, holatFn) {
   egaChat = chatId;
   guruhOl = guruhFn;
   holatOl = holatFn;
-  setInterval(() => {
-    const d = majlis();
-    const g = guruhOl();
-    if (!g || !d.soat) return;
-    const t = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hour12: false });
-    const kun = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
-    const [hh, mm] = d.soat.split(':').map(Number);
-    const [th, tm] = t.split(':').map(Number);
-    const farq = th * 60 + tm - (hh * 60 + mm);
-    if (farq >= 0 && farq < 10 && d.oxirgi !== kun) {
-      d.oxirgi = kun;
-      majlisSaqla(d);
-      majlisOtkaz(g, holatOl, 'kunlik, avtomatik').catch((e) => console.error('majlis:', e.message));
-    }
-  }, 60 * 1000);
+  setInterval(() => kunlikTekshir(), 60 * 1000).unref();
+}
+
+// Kunlik avtomatik majlis. Kun tartibi bo'sh bo'lsa o'tkazilmaydi: avval har kuni guruhga davomat + statistika +
+// «vazifa berilmagan» degan 3 ta foydasiz xabar ketardi. Qo'lda «▶ boshlash» esa har doim ishlaydi.
+function kunlikTekshir(hozir = new Date()) {
+  const d = majlis();
+  const g = guruhOl();
+  if (!g || !d.soat) return;
+  const t = hozir.toLocaleString('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hour12: false });
+  const kun = hozir.toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
+  const [hh, mm] = d.soat.split(':').map(Number);
+  const [th, tm] = t.split(':').map(Number);
+  const farq = th * 60 + tm - (hh * 60 + mm);
+  if (farq >= 0 && farq < 10 && d.oxirgi !== kun) {
+    d.oxirgi = kun;
+    majlisSaqla(d);
+    if (!d.vazifalar.length) return;
+    majlisOtkaz(g, holatOl, 'kunlik, avtomatik').catch((e) => console.error('majlis:', e.message));
+  }
+}
+
+// «➕ Vazifa qo'shish» bosilgach keyingi matn kun tartibiga tushadi
+let vazifaKutilyapti = false;
+const SOATLAR = ['08:30', '09:00', '09:30', '10:00', '18:00'];
+
+function panel() {
+  const d = majlis();
+  const matn = "🏛 Majlis — botlar jamoasining kunlik yig'ilishi\n"
+    + "Siz bergan vazifalarni botlarga bo'lib beraman, natijani tekshirib guruhga va sizga yozaman.\n\n"
+    + `⏰ Har kuni: ${d.soat || "o'chiq"}${d.vazifalar.length ? '' : ' (kun tartibi bo\'sh bo\'lsa o\'tkazilmaydi)'}\n`
+    + `📌 Kun tartibi (${d.vazifalar.length} ta):\n${d.vazifalar.map((v, i) => `${i + 1}. ${v.matn}`).join('\n') || '— bo\'sh'}`;
+  const q = [[{ text: "➕ Vazifa qo'shish", callback_data: 'ag:qosh' }, { text: `⏰ Vaqt: ${d.soat || "o'chiq"}`, callback_data: 'ag:vaqt' }]];
+  q.push([{ text: '▶ Majlisni hozir boshlash', callback_data: 'ag:majlis' }]);
+  if (d.vazifalar.length) q.push([{ text: '🗑 Kun tartibini tozalash', callback_data: 'ag:tozala' }]);
+  return { matn, tugma: { inline_keyboard: q } };
 }
 
 // ---------------------------------------------------------------- guruh xabarlari
@@ -293,6 +314,13 @@ async function guruhBuyrugi(guruh, message, botlarHolati) {
 // ---------------------------------------------------------------- shaxsiy chat buyruqlari (egasi)
 async function handleText(chatId, text) {
   const t = String(text || '').trim();
+  if (vazifaKutilyapti && t && !t.startsWith('/')) {
+    vazifaKutilyapti = false;
+    const n = vazifaQosh(t);
+    const { matn, tugma } = panel();
+    await tg.sendMessage(chatId, `📌 Kun tartibiga qo'shildi (${n} ta vazifa).\n\n${matn}`, { reply_markup: tugma });
+    return true;
+  }
   if (/^\/majlis_vazifa\s+/i.test(t)) {
     const n = vazifaQosh(t.replace(/^\/majlis_vazifa\s+/i, ''));
     await tg.sendMessage(chatId, `📌 Majlis kun tartibiga qo'shildi (${n} ta vazifa).`);
@@ -306,10 +334,9 @@ async function handleText(chatId, text) {
     return true;
   }
   if (t === '🏛 Majlis' || /^\/majlis$/i.test(t)) {
-    const d = majlis();
-    await tg.sendMessage(chatId, `🏛 Majlis\n\n⏰ Har kuni: ${d.soat}\n📌 Kun tartibi (${d.vazifalar.length} ta):\n${d.vazifalar.map((v, i) => `${i + 1}. ${v.matn}`).join('\n') || '— bo\'sh'}\n\n➕ /majlis_vazifa matn — vazifa qo'shish\n⏰ /majlis_soat 09:30 — vaqtni o'zgartirish`, {
-      reply_markup: { inline_keyboard: [[{ text: '▶ Majlisni hozir boshlash', callback_data: 'ag:majlis' }], [{ text: '🗑 Kun tartibini tozalash', callback_data: 'ag:tozala' }]] },
-    });
+    vazifaKutilyapti = false;
+    const { matn, tugma } = panel();
+    await tg.sendMessage(chatId, matn, { reply_markup: tugma });
     return true;
   }
   if (/^\/bot_qosh\b/i.test(t)) {
@@ -356,9 +383,25 @@ async function handleCallback(cq) {
     const d = majlis();
     d.vazifalar = [];
     majlisSaqla(d);
-    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, '🗑 Kun tartibi tozalandi.');
+    const { matn, tugma } = panel();
+    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, `🗑 Kun tartibi tozalandi.\n\n${matn}`, { reply_markup: tugma });
+  } else if (data === 'ag:qosh') {
+    vazifaKutilyapti = true;
+    await tg.sendMessage(cq.message.chat.id, "✍️ Majlis uchun vazifani yozing (bitta xabar). Masalan: «Bugungi kroy rejasini tekshirib, kechikayotgan zakazlarni ayt».");
+  } else if (data === 'ag:vaqt') {
+    const v = SOATLAR.map((s) => ({ text: s, callback_data: `ag:soat:${s.replace(':', '')}` }));
+    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, '⏰ Kunlik majlis qachon bo\'lsin?', {
+      reply_markup: { inline_keyboard: [v.slice(0, 3), v.slice(3), [{ text: "🔕 Avtomatik majlisni o'chirish", callback_data: 'ag:soat:off' }]] },
+    });
+  } else if (data.startsWith('ag:soat:')) {
+    const a = data.slice(8);
+    const d = majlis();
+    d.soat = a === 'off' ? null : `${a.slice(0, 2)}:${a.slice(2)}`;
+    majlisSaqla(d);
+    const { matn, tugma } = panel();
+    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, matn, { reply_markup: tugma });
   }
   return true;
 }
 
-module.exports = { bajar, buyruqAjrat, guruhBuyrugi, handleText, handleCallback, start, agentlar };
+module.exports = { bajar, buyruqAjrat, guruhBuyrugi, handleText, handleCallback, start, agentlar, kunlikTekshir, kutyaptimi: () => vazifaKutilyapti };

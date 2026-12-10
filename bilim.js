@@ -197,6 +197,8 @@ function hisobot() {
     matn += "Tasdiq kutayotgan yangi bilim yo'q.";
   }
   matn += `\n\n📦 Saqlangan bilimlar: ${s} ta\n🕗 Kunlik hisobot: ${vaqt || "o'chiq"}`;
+  // tugmalar nima qilishi bir qarashda tushunarli bo'lsin
+  matn += "\n\n🔍 Hozir o'rgan — guruhlardagi yangi gaplardan foydali bilim qidiradi\n📋 Saqlanganlar — ko'rish va keraksizini o'chirish";
   const q = k.map((x, i) => {
     const r = [{ text: `✅ ${i + 1}`, callback_data: `bl:ok:${x.id}` }, { text: `❌ ${i + 1}`, callback_data: `bl:yoq:${x.id}` }];
     if (x.tur === 'funksiya') r.push({ text: `🛠 ${i + 1} botga qo'shish`, callback_data: `bl:qosh:${x.id}` });
