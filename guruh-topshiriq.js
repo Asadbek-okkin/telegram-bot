@@ -234,6 +234,30 @@ function guruhniEsla(chat) {
   } catch (e) { console.error('guruhlar ro\'yxati:', e.message); }
 }
 
+// Ro'yxat faqat guruhda xabar ko'rilganda to'lardi - jim guruhlar (AI kengashi: faqat botlar yozadi, ularni
+// bot ko'rmaydi) chiqmay qolardi. Bot boshqa joyda izini saqlagan guruhlarni ham qo'shamiz, nomini getChat beradi.
+function maLumGuruhlar() {
+  const fs = require('fs');
+  const path = require('path');
+  const oqi = (f) => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', f), 'utf8')) || {}; } catch { return {}; } };
+  return [...Object.keys(claudeIzi), ...Object.keys(oqi('bilim-bufer.json')), oqi('botlar-guruh.json').id, oqi('klaviatura-guruh.json').chatId]
+    .filter((x) => x && String(x).startsWith('-')).map(String);
+}
+const tekshirilgan = new Set();
+async function royxatniTold(idlar = maLumGuruhlar()) {
+  for (const id of new Set(idlar)) {
+    if (royxat[id] || tekshirilgan.has(id)) continue;
+    tekshirilgan.add(id);
+    const r = await tg.apiCall('getChat', { chat_id: id }).catch(() => null);
+    if (r && r.ok && r.result && /group/.test(r.result.type || '')) guruhniEsla(r.result);
+  }
+}
+function _unut(id) { // sinovlar uchun
+  delete royxat[id];
+  tekshirilgan.delete(id);
+  try { require('fs').writeFileSync(ROYXAT_FAYL, JSON.stringify(royxat)); } catch {}
+}
+
 const TANISHTIRUV = `👋 Assalomu alaykum! Men — Claude Asadbek, Asadbek akaning AI yordamchisiman 🤖
 
 Men bilan qanday gaplashiladi:
@@ -323,12 +347,14 @@ async function handleText(chatId, text) {
   }
   gapKutish = null;
   if (t === TUGMA) {
+    await royxatniTold().catch(() => {});
     const { matn, tugma } = menyu();
     await tg.sendMessage(CHAT_ID, matn, { reply_markup: tugma });
     return true;
   }
   const tur = /^\/tanishtir(@\w+)?$/i.test(t) ? 'tan' : /^\/bilim_elon(@\w+)?$/i.test(t) ? 'bil' : null;
   if (!tur) return false;
+  await royxatniTold().catch(() => {});
   if (!Object.keys(royxat).length) {
     await tg.sendMessage(CHAT_ID, `Bot hali birorta guruhda xabar ko'rmagan. Guruhda kimdir bir marta yozgach, ${t} ni qayta yuboring.`);
     return true;
@@ -343,6 +369,11 @@ async function handleCallback(cq) {
   if (data.startsWith('gt:m:')) { // «👥 Guruhlar» menyusi
     const qism = data.slice(5);
     await tg.answerCallbackQuery(cq.id);
+    await royxatniTold().catch(() => {});
+    if (!Object.keys(royxat).length && ['tan', 'bil', 'gap'].includes(qism)) {
+      await tg.editMessageText(CHAT_ID, msgId, "👥 Bot hali birorta guruhni tanimaydi.\n\nGuruhda kimdir (siz yoki Sirojiddin aka) bir marta botni teg qilib yozsin — masalan «@claude_asadbek_bot salom». Shundan keyin guruh shu ro'yxatda chiqadi.", { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
+      return true;
+    }
     if (qism === 'bosh') { const { matn, tugma } = menyu(); await tg.editMessageText(CHAT_ID, msgId, matn, { reply_markup: tugma }); }
     if (qism === 'yordam') await tg.editMessageText(CHAT_ID, msgId, YORDAM, { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
     if (qism === 'tan') await tg.editMessageText(CHAT_ID, msgId, `👋 Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: guruhTanlash('tan', true) });
@@ -469,4 +500,4 @@ async function handleGroupMessage(message) {
 
 const kutyaptimi = () => !!(gapKutish && Date.now() - gapKutish.vaqt < 10 * 60 * 1000);
 
-module.exports = { TUGMA, kutyaptimi, handleGroupMessage, handleText, handleCallback };
+module.exports = { TUGMA, kutyaptimi, handleGroupMessage, handleText, handleCallback, royxatniTold, _unut };

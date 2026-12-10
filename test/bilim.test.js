@@ -128,6 +128,25 @@ test('guruhda «eslab qol» guruh-topshiriq orqali daftarga tushadi va suhbat ko
   assert.match(tizim, /kroy fayllari juma kuni arxivlanadi/);
 });
 
+// ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
+test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  const eski = tgStub.apiCall;
+  tgStub.apiCall = async (m, p) => (m === 'getChat' && p.chat_id === '-100777'
+    ? { ok: true, result: { id: -100777, type: 'supergroup', title: 'Sinov kengashi' } } : { ok: false });
+  try {
+    await gt.royxatniTold(['-100777', '-100888']);
+    await gt.handleText('313364362', '👥 Guruhlar');
+    const m = yuborilgan.filter((x) => x[0] === 'send').pop();
+    assert.match(m[2], /Sinov kengashi/);
+    assert.doesNotMatch(m[2], /-100888/);
+  } finally {
+    tgStub.apiCall = eski;
+    gt._unut('-100777');
+  }
+});
+
 // ---------------------------------------------------------------- Task 3: hisobot, tugmalar, vaqt
 const EGA = '313364362';
 const oxirgiYuborilgan = () => yuborilgan.filter((x) => x[0] === 'send' || x[0] === 'edit').pop();
