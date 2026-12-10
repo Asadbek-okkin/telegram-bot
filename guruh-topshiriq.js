@@ -160,6 +160,10 @@ async function suhbat(message, matn) {
   javob = require('./claude-sessiya').mdTozala(javob).slice(0, 1500);
   tarix.push({ role: 'assistant', content: javob });
   tarixlar.set(gid, tarix.slice(-20));
+  // Sirojiddinning «Claude»iga javob - @username bilan teg ham qilamiz: u teg orqali sezib, suhbatni davom ettirsin
+  if (message.from.first_name === 'Claude' && message.from.username && !javob.includes('@' + message.from.username)) {
+    javob = `@${message.from.username} ${javob}`;
+  }
   await tg.sendMessage(gid, javob, { reply_to_message_id: message.message_id, allow_sending_without_reply: true });
   return true;
 }
