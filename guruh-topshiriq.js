@@ -1,12 +1,13 @@
-/* 👥 Guruhdan topshiriq -> kompyuterdagi Claude Code (Asadbek tasdig'i bilan) -> javob guruhga.
+/* 👥 Guruhdan topshiriq -> kompyuterdagi Claude Code -> javob guruhga.
 
-Bot admin bo'lgan istalgan guruhda kimdir botni teg qilsa (@claude_asadbek_bot) yoki botning xabariga reply qilsa:
-  1) guruhdagi xabarga 👀 qo'yiladi;
-  2) Asadbekka shaxsiy chatda karta keladi: kim, qaysi guruh, topshiriq (+ reply qilingan xabar matni/rasmi)
-     va tugmalar: qaysi Claude Code sessiyasi bajarsin / ❌ Rad etish;
-  3) sessiya tanlansa - topshiriq o'sha sessiyaga boradi (claude-sessiya.tashqiYubor), karta jarayon xabariga aylanadi;
-  4) Claude javob bergach - javob guruhdagi asl xabarga reply bo'lib yoziladi (claude-sessiya.holatKeldi).
-Tasdiq shart: Claude Code kompyuterda to'liq huquq bilan ishlaydi - guruhdagi har kim to'g'ridan-to'g'ri buyruq bera olmasin. */
+Bot admin bo'lgan istalgan guruhda FAQAT bot egasi (Asadbek, CHAT_ID) botni teg qilsa (@claude_asadbek_bot) -
+odatda kerakli xabarga reply qilib - yoki botning xabariga reply qilsa:
+  1) guruhdagi xabarga 👀, keyin ✍ qo'yiladi; tasdiq so'ralmaydi;
+  2) topshiriq (+ reply qilingan xabar matni/rasmi) bo'sh turgan, bo'lmasa eng so'nggi faol Claude Code
+     sessiyasiga boradi (claude-sessiya.tashqiYubor); shaxsiy chatda jarayon xabari chiqadi;
+  3) Claude javob bergach - javob guruhdagi asl xabarga reply bo'lib yoziladi (claude-sessiya.holatKeldi), 👌.
+Boshqa a'zolarning tegiga bot jim turadi: Claude Code kompyuterda to'liq huquq bilan ishlaydi.
+handleCallback - avvalgi versiyadagi (tasdiqli) kartalar tugmalari uchun qoldi. */
 const fs = require('fs');
 const path = require('path');
 const tg = require('./telegram-api');
@@ -67,7 +68,8 @@ function kartaMatni(k) {
 
 // bot.js: guruh xabari. true - bizniki (botga qaratilgan topshiriq)
 async function handleGroupMessage(message) {
-  if (!message.from || message.from.is_bot) return false;
+  // faqat bot egasi (Asadbek) teg qilsa - boshqalarning tegiga bot jim turadi
+  if (!message.from || String(message.from.id) !== CHAT_ID) return false;
   const matn = await botgaQaratilgan(message);
   if (matn === null) return false;
   const r = message.reply_to_message;
@@ -78,7 +80,6 @@ async function handleGroupMessage(message) {
     return true;
   }
   tg.reaksiya(message.chat.id, message.message_id, '👀');
-  const kalit = `${String(message.chat.id).replace('-', 'm')}_${message.message_id}`;
   const k = {
     chatId: String(message.chat.id), guruh: message.chat.title || 'guruh', msgId: message.message_id,
     kim: kimNomi(message.from), matn: matn.slice(0, 3000), reply,
@@ -86,21 +87,27 @@ async function handleGroupMessage(message) {
   };
   const cs = require('./claude-sessiya');
   const list = cs.sessiyalarRoyxati();
-  const q = list.slice(0, 8).map((s, i) => [{ text: `▶️ ${i + 1}. ${s.nomi.slice(0, 34)}`, callback_data: `gt:ok:${kalit}:${s.sid.slice(0, 12)}` }]);
-  q.push([{ text: '❌ Rad etish', callback_data: `gt:yoq:${kalit}` }]);
-  const izoh = list.length ? '\n\n👇 Qaysi Claude Code sessiyasi bajarsin?' : "\n\n⚠️ Hozir ochiq Claude Code sessiyasi yo'q — kompyuterda sessiya oching, keyin «🔄» bosing.";
-  if (!list.length) q.unshift([{ text: '🔄 Sessiyalarni yangilash', callback_data: `gt:yangi:${kalit}` }]);
-  const karta = await tg.sendMessage(CHAT_ID, kartaMatni(k) + izoh, { reply_markup: { inline_keyboard: q } });
-  k.kartaId = karta && karta.ok ? karta.result.message_id : null;
-  kutilgan[kalit] = k;
-  saqla();
-  await tg.sendMessage(message.chat.id, '📨 Qabul qilindi — Asadbek tasdiqlagach Claude bajaradi, javob shu yerga yoziladi.', { reply_to_message_id: message.message_id });
+  // Egasining o'zi buyurdi - tasdiqsiz: bo'sh turgan (eng so'nggi faol) sessiyaga, bo'lmasa eng so'nggi sessiyaga
+  const tanlangan = list.filter((s) => s.holat === 'tayyor').sort((a, b) => b.oxirgi - a.oxirgi)[0]
+    || list.slice().sort((a, b) => b.oxirgi - a.oxirgi)[0];
+  if (!tanlangan) {
+    tg.reaksiya(message.chat.id, message.message_id, '🤷');
+    await tg.sendMessage(message.chat.id, "⚠️ Hozir kompyuterda ochiq Claude Code sessiyasi yo'q — sessiya ochilgach qayta teg qiling.", { reply_to_message_id: message.message_id });
+    return true;
+  }
+  let rasmBelgi = '';
+  if (k.rasmFileId) {
+    try { rasmBelgi = `[[rasm:${await cs.rasmSaqla(k.rasmFileId)}]]`; } catch (e) { console.error('guruh rasm:', e.message); }
+  }
+  const ack = await tg.sendMessage(CHAT_ID, kartaMatni(k));
+  cs.tashqiYubor(tanlangan.sid.slice(0, 12), sessiyaMatni(k, rasmBelgi), ack && ack.ok ? ack.result.message_id : null, { chatId: k.chatId, msgId: k.msgId });
+  tg.reaksiya(k.chatId, k.msgId, '✍');
   return true;
 }
 
 // Sessiyaga boradigan matn: kim, qaysi guruh, topshiriq; javob guruhga yozilishini Claude bilsin
 function sessiyaMatni(k, rasmBelgi) {
-  let m = `👥 GURUH TOPSHIRIG'I («${k.guruh}» Telegram guruhi, yozgan: ${k.kim}). Asadbek tasdiqladi.\n\n${k.matn || '(alohida matn yo\'q — topshiriq quyidagi xabarda)'}`;
+  let m = `👥 GURUH TOPSHIRIG'I («${k.guruh}» Telegram guruhi, yozgan: ${k.kim} — Asadbekning o'zi).\n\n${k.matn || '(alohida matn yo\'q — topshiriq quyidagi xabarda)'}`;
   if (k.reply) m += `\n\nReply qilingan xabar (${k.reply.kim}):\n${k.reply.matn || '(matnsiz)'}`;
   if (rasmBelgi) m += `\n${rasmBelgi}`;
   m += '\n\nJavobing to\'liq holda shu guruhga yuboriladi — guruh a\'zolari uchun o\'zbekcha, qisqa va aniq yoz.';

@@ -801,7 +801,7 @@ async function rasmCallback(cq, data, msgId) {
 
 // ---------------------------------------------------------------- 👥 guruh topshiriqlari (guruh-topshiriq.js)
 function sessiyalarRoyxati() {
-  return tartibli().map((s) => ({ sid: s.sid, nomi: nomi(s), holat: s.holat }));
+  return tartibli().map((s) => ({ sid: s.sid, nomi: nomi(s), holat: s.holat, oxirgi: s.oxirgi || 0 }));
 }
 
 // Asadbek tasdiqlagan guruh topshirig'i: ackId - shaxsiy chatdagi karta (jarayon xabariga aylanadi)
