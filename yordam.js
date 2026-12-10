@@ -15,6 +15,9 @@ const MATN = `❓ Claude Asadbek — nimalar qila olaman
 🔄 Botni yangilash — GitHub'dagi yangi versiyani o'rnatish
 🗂 G'oyalar va kanal — g'oyalar ombori, autoposting, kalit so'zlar
 
+⏰ Xodimga topshiriq (guruhda): xodim xabariga reply qilib «/topshiriq ish 15:00» — teg bilan chiqadi, xodim ✅ bosadi;
+muddat o'tsa guruhda eslataman va sizga aytaman. Ochiqlari: /topshiriqlar
+
 ⏱ O'zi qiladigan ishlar:
 🌅 Har kuni 08:00 — ertalabki xulosa (kameralar, kompyuterlar, CNC, botlar). Istalgan vaqtda: /xulosa
 🛟 Har kecha 03:00 — bot ma'lumotlari zaxirasi (ovozsiz fayl)

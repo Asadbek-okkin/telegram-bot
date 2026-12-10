@@ -314,6 +314,9 @@ Raqam va muddatlarni suhbatda yozilganidan olaman, o'zimdan to'qimayman.
 
 🙂 Endi gapim jiddiyroq: hazil kamroq, ish haqida mazmunliroq javob beraman.
 
+⏰ Topshiriqlar: Asadbek aka guruhda kimgadir topshiriq bersa, men uni teg qilib yozaman.
+Bajargach «✅ Bajarildi» tugmasini bosing — muddat o'tsa eslatib qo'yaman.
+
 🔒 Haqiqiy buyruqlarni avvalgidek faqat Asadbek akadan olaman.
 
 Bilim ulashish o'z kuchida: «📚 eslab qol: …» deb yozing.`;

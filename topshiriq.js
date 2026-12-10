@@ -1,0 +1,152 @@
+// ⏰ Xodimlarga topshiriq va eslatma (guruhda, teg bilan)
+// Egasi guruhda xodimning xabariga reply qilib (yoki @username bilan) yozadi:
+//   /topshiriq stol oyoqlarini kes 15:00      (ertaga 9:30 | 2 soatda | 30 daqiqada | vaqtsiz = 17:30)
+// Bot guruhga teg bilan topshiriq + «✅ Bajarildi» tugmasini chiqaradi. Tugmani faqat xodim (yoki egasi) bosa oladi,
+// bosilsa egasiga xabar boradi. Muddat o'tsa - guruhda teg bilan eslatma va egasiga «bajarmadi» xabari (bir marta).
+// /topshiriqlar (shaxsiy chatda) - ochiq topshiriqlar ro'yxati.
+const fs = require('fs');
+const path = require('path');
+const tg = require('./telegram-api');
+
+const CHAT_ID = '313364362';
+const SOAT = 3600e3;
+const TOSHKENT = 5 * SOAT; // UTC+5
+let FAYL = path.join(__dirname, 'data', 'topshiriqlar.json');
+let royxat = oqi();
+
+function oqi() { try { return JSON.parse(fs.readFileSync(FAYL, 'utf8')) || []; } catch { return []; } }
+function saqla() {
+  try { fs.mkdirSync(path.dirname(FAYL), { recursive: true }); fs.writeFileSync(FAYL, JSON.stringify(royxat)); } catch (e) { console.error('topshiriq saqlash:', e.message); }
+}
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const teg = (k) => (k.username ? '@' + k.username : `<a href="tg://user?id=${k.id}">${esc(k.ism || 'xodim')}</a>`);
+const nomi = (k) => k.ism || (k.username ? '@' + k.username : 'xodim');
+
+// Toshkent kunidagi soat:daqiqa -> UTC ms (kun = 0 bugun, 1 ertaga)
+function kunSoat(now, kun, h, m) {
+  const t = new Date(now + TOSHKENT);
+  return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() + kun, h, m) - TOSHKENT;
+}
+function vaqtMatn(ms) {
+  const t = new Date(ms + TOSHKENT);
+  const d = (n) => String(n).padStart(2, '0');
+  return `${d(t.getUTCDate())}.${d(t.getUTCMonth() + 1)} ${d(t.getUTCHours())}:${d(t.getUTCMinutes())}`;
+}
+
+// Matndan muddatni ajratadi: {matn, muddat}
+function muddatAjrat(matn, now = Date.now()) {
+  let s = String(matn);
+  let muddat = null;
+  const nisbiy = s.match(/(?:^|\s)(\d{1,3})\s*(soat|daqiqa|minut)\w*(?:\s+(?:keyin|so['‘’ʻ]ng))?(?=\s|$)/i);
+  if (nisbiy) {
+    muddat = now + Number(nisbiy[1]) * (/^soat/i.test(nisbiy[2]) ? SOAT : 60e3);
+    s = s.replace(nisbiy[0], ' ');
+  } else {
+    const soat = s.match(/(?:^|\s)(?:(ertaga|bugun)\s+)?(?:soat\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?=\s|$)/i);
+    if (soat) {
+      const kun = /ertaga/i.test(soat[1] || '') ? 1 : 0;
+      muddat = kunSoat(now, kun, Number(soat[2]), Number(soat[3]));
+      if (!soat[1] && muddat <= now) muddat = kunSoat(now, 1, Number(soat[2]), Number(soat[3]));
+      s = s.replace(soat[0], ' ');
+    }
+  }
+  if (muddat === null) {
+    muddat = kunSoat(now, 0, 17, 30);
+    if (muddat <= now + 30 * 60e3) muddat = kunSoat(now, 1, 17, 30);
+  }
+  return { matn: s.replace(/\s+/g, ' ').trim(), muddat };
+}
+
+const YORDAM = `⏰ Topshiriq berish (guruhda):
+• xodimning xabariga reply qilib: /topshiriq stol oyoqlarini kes 15:00
+• yoki: /topshiriq @username kromkani tekshir ertaga 9:30
+Muddat: 15:00 | ertaga 9:30 | 2 soatda | 30 daqiqada | yozilmasa — 17:30.
+Xodim «✅ Bajarildi» ni bosadi; muddat o'tsa guruhda eslataman va sizga aytaman.
+/topshiriqlar — ochiq topshiriqlar ro'yxati.`;
+
+async function handleGroupMessage(message, now = Date.now()) {
+  const b = String(message.text || '').match(/^\/(?:topshiriq|vazifa)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  if (!b || !message.from || String(message.from.id) !== CHAT_ID) return false;
+  let matn = (b[1] || '').trim();
+  let kim = null;
+  const r = message.reply_to_message;
+  if (r && r.from && !r.from.is_bot && String(r.from.id) !== CHAT_ID) {
+    kim = { id: r.from.id, ism: [r.from.first_name, r.from.last_name].filter(Boolean).join(' '), username: r.from.username || null };
+  } else {
+    const u = matn.match(/(?:^|\s)@(\w{4,})/);
+    if (u) { kim = { id: null, ism: null, username: u[1] }; matn = matn.replace(u[0], ' '); }
+  }
+  const m = muddatAjrat(matn, now);
+  if (!kim || !m.matn) {
+    await tg.sendMessage(CHAT_ID, `⚠️ Topshiriq tushunarsiz: kimga va nima ekani kerak.\n\n${YORDAM}`);
+    return true;
+  }
+  const k = { id: `${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`, gid: String(message.chat.id), guruh: message.chat.title || 'guruh', kim, matn: m.matn.slice(0, 1000), muddat: m.muddat, holat: 'ochiq', yaratildi: now };
+  const res = await tg.sendMessage(k.gid, `📌 Topshiriq — ${teg(kim)}\n${esc(k.matn)}\n⏰ Muddat: ${vaqtMatn(k.muddat)}`, {
+    parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: [[{ text: '✅ Bajarildi', callback_data: `tp:ok:${k.id}` }]] },
+  });
+  if (!res || !res.ok) {
+    await tg.sendMessage(CHAT_ID, `⚠️ «${k.guruh}»ga topshiriq yuborilmadi: ${(res && res.description) || 'xato'}`);
+    return true;
+  }
+  k.msgId = res.result.message_id;
+  royxat.push(k);
+  saqla();
+  return true;
+}
+
+async function handleCallback(cq) {
+  const d = String(cq.data || '').match(/^tp:ok:(\w+)$/);
+  if (!d) return false;
+  const k = royxat.find((x) => x.id === d[1]);
+  if (!k || k.holat === 'bajarildi') { await tg.answerCallbackQuery(cq.id, { text: 'Bu topshiriq allaqachon yopilgan.' }); return true; }
+  const f = cq.from || {};
+  const egasi = String(f.id) === CHAT_ID;
+  const ozi = (k.kim.id && String(f.id) === String(k.kim.id)) || (k.kim.username && String(f.username || '').toLowerCase() === k.kim.username.toLowerCase());
+  if (!egasi && !ozi) { await tg.answerCallbackQuery(cq.id, { text: 'Bu topshiriq sizga emas 🙂', show_alert: true }); return true; }
+  const now = Date.now();
+  if (ozi) k.kim = { id: f.id, ism: [f.first_name, f.last_name].filter(Boolean).join(' ') || k.kim.ism, username: f.username || k.kim.username };
+  k.holat = 'bajarildi';
+  k.bajarildi = now;
+  saqla();
+  await tg.answerCallbackQuery(cq.id, { text: '✅ Rahmat!' });
+  await tg.editMessageText(k.gid, k.msgId, `📌 Topshiriq — ${teg(k.kim)}\n${esc(k.matn)}\n✅ Bajarildi: ${vaqtMatn(now)}${egasi && !ozi ? ' (Asadbek aka yopdi)' : ''}`, { parse_mode: 'HTML' });
+  if (!egasi) await tg.sendMessage(CHAT_ID, `✅ ${nomi(k.kim)} topshiriqni bajardi (${k.guruh}):\n${k.matn}${now > k.muddat ? `\n(muddatdan ${Math.round((now - k.muddat) / 60e3)} daqiqa kech)` : ''}`);
+  return true;
+}
+
+async function vaqtTekshir(now = Date.now()) {
+  let ozgardi = false;
+  for (const k of royxat) {
+    if (k.holat !== 'ochiq' || k.eslatildi || k.muddat > now) continue;
+    k.eslatildi = now;
+    ozgardi = true;
+    await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true });
+    await tg.sendMessage(CHAT_ID, `⚠️ ${nomi(k.kim)} hali bajarmadi (${k.guruh}, muddat ${vaqtMatn(k.muddat)}):\n${k.matn}`);
+  }
+  // 7 kundan eski yopilganlarni tozalaymiz
+  const oldin = royxat.length;
+  royxat = royxat.filter((k) => k.holat === 'ochiq' || now - (k.bajarildi || k.yaratildi) < 7 * 24 * SOAT);
+  if (ozgardi || royxat.length !== oldin) saqla();
+}
+
+const ochiqlar = () => royxat.filter((k) => k.holat === 'ochiq');
+
+async function handleText(chatId, text) {
+  if (String(chatId) !== CHAT_ID || !/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
+  const o = ochiqlar();
+  const q = o.map((k, i) => `${i + 1}. ${nomi(k.kim)} — ${k.matn.slice(0, 200)}\n   👥 ${k.guruh} · ⏰ ${vaqtMatn(k.muddat)}${k.eslatildi ? ' ⚠️ muddati o\'tgan' : ''}`);
+  await tg.sendMessage(CHAT_ID, `${o.length ? `📋 Ochiq topshiriqlar (${o.length}):\n\n${q.join('\n').slice(0, 3500)}` : "📋 Ochiq topshiriq yo'q."}\n\n${YORDAM}`);
+  return true;
+}
+
+function start() {
+  const t = setInterval(() => vaqtTekshir().catch((e) => console.error('topshiriq eslatma:', e.message)), 60e3);
+  if (t.unref) t.unref();
+}
+
+function _sinov(papka) { FAYL = path.join(papka, 'topshiriqlar.json'); royxat = []; }
+
+module.exports = { muddatAjrat, handleGroupMessage, handleCallback, vaqtTekshir, handleText, ochiqlar, start, YORDAM, _sinov };

@@ -99,6 +99,7 @@ function buyruqlarniOrnat() {
     { command: 'start', description: '🏠 Tugmalarni qaytarish (asosiy menyu)' },
     { command: 'yordam', description: '❓ Bot nimalar qila oladi' },
     { command: 'xulosa', description: '🌅 Ertalabki xulosa (hozir)' },
+    { command: 'topshiriqlar', description: '⏰ Xodimlarga berilgan ochiq topshiriqlar' },
     { command: 'limit', description: '📊 Claude limiti' },
     { command: 'miya', description: '🧠 AI yordamchi holati' },
     { command: 'jamoa', description: '🤝 Botlar jamoasi' },
@@ -273,6 +274,7 @@ async function handleText(text) {
   if (await statistika.handleText(CHAT_ID, text)) return; // 📊 Statistika (moderatorniki o'rniga)
   if (await require('./xulosa').handleText(CHAT_ID, text)) return; // 🌅 /xulosa
   if (await require('./yordam').handleText(CHAT_ID, text)) return; // ❓ Yordam, /yordam
+  if (await require('./topshiriq').handleText(CHAT_ID, text)) return; // ⏰ /topshiriqlar
   if (await botlar.handleText(CHAT_ID, text)) return; // 🛡 Botlar
   if (await require('./claude-limit').handleText(CHAT_ID, text)) return; // 📊 /limit - Claude limiti
   if (await agentlar.handleText(CHAT_ID, text)) return; // 🏛 Majlis, /bot_qosh, /jamoa
@@ -376,6 +378,7 @@ async function pollLoop() {
   require('./klaviatura-xizmat').start(CHAT_ID); // ⌨️ 4 kunlik reja: yangi so'zlar va fikrlar hisoboti
   require('./bilim').start(CHAT_ID, { yangila: handleSelfUpdate }); // 📚 kunlik o'rganish + hisobot, 🛠 funksiya navbati
   require('./zaxira').start(CHAT_ID); // 🛟 har kecha 03:00 da data/*.json zaxirasi egasiga
+  require('./topshiriq').start(); // ⏰ har daqiqa: muddati o'tgan topshiriqlarga eslatma
   require('./xulosa').start(); // 🌅 har kuni 08:00 da ertalabki xulosa (/xulosa - istalgan vaqtda)
   let offset = getOffset();
   // eslint-disable-next-line no-constant-condition
@@ -388,6 +391,7 @@ async function pollLoop() {
           joriyOffset = offset;
           if (update.callback_query) {
             const cq = update.callback_query;
+            if (await require('./topshiriq').handleCallback(cq)) continue; // ⏰ guruhdagi «✅ Bajarildi» (xodimlar bosadi)
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./guruh-topshiriq').handleCallback(cq))) continue; // 👋 /tanishtir tugmalari
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./bilim').handleCallback(cq))) continue; // 📚 bilim tasdig'i
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSavol.handleCallback(cq))) continue;
@@ -433,6 +437,7 @@ async function pollLoop() {
           } else if (message.chat.type === 'group' || message.chat.type === 'supergroup') {
             if (await require('./klaviatura-xizmat').guruhXabari(message)) continue; // ⌨️ /klaviatura_guruh, /klaviatura_stat
             if (await botlar.handleGroupMessage(message)) continue; // 🛡 botlar taxtasi guruhi
+            if (await require('./topshiriq').handleGroupMessage(message)) continue; // ⏰ /topshiriq - xodimga topshiriq va eslatma
             if (await require('./guruh-topshiriq').handleGroupMessage(message)) continue; // 👥 egasining tegi -> «Guruh» Claude sessiyasi, javob shaxsiy chatga
             await moderator.handleGroupMessage(message);
           }
