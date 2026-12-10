@@ -283,6 +283,7 @@ function menyu() {
   return { matn, tugma: { inline_keyboard: [
     [{ text: "👋 O'zimni tanishtirish", callback_data: 'gt:m:tan' }],
     [{ text: '🎙 «Claude» bilan gaplashish', callback_data: 'gt:m:gap' }],
+    [{ text: "📚 Bilim daftari e'loni", callback_data: 'gt:m:bil' }],
     [{ text: '❓ Qanday ishlaydi', callback_data: 'gt:m:yordam' }],
   ] } };
 }
@@ -343,6 +344,7 @@ async function handleCallback(cq) {
     if (qism === 'bosh') { const { matn, tugma } = menyu(); await tg.editMessageText(CHAT_ID, msgId, matn, { reply_markup: tugma }); }
     if (qism === 'yordam') await tg.editMessageText(CHAT_ID, msgId, YORDAM, { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
     if (qism === 'tan') await tg.editMessageText(CHAT_ID, msgId, `👋 Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: guruhTanlash('tan', true) });
+    if (qism === 'bil') await tg.editMessageText(CHAT_ID, msgId, `📚 Qaysi guruhga e'lon qilay?\n\n${BILIM_ELON}`, { reply_markup: guruhTanlash('bil', true) });
     if (qism === 'gap') await tg.editMessageText(CHAT_ID, msgId, "🎙 Qaysi guruhda «Claude» bilan gaplashay? (keyin mavzu so'rayman)", { reply_markup: guruhTanlash('gap', false) });
     return true;
   }
