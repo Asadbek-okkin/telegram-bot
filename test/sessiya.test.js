@@ -52,3 +52,14 @@ test('kuzatuvchi band paytida ketma-ket yuborilgan buyruqlar yo\'qolmaydi - navb
   const r = await Promise.all([a, b, c]);
   assert.ok(r.every((x) => x.ok));
 });
+
+test('📞 qo\'ng\'iroq/ovoz buyrug\'ining «kimga» maydoni kompyuterga yetadi', async () => {
+  const k = vsKut();
+  await new Promise((r) => setImmediate(r));
+  const p = cs.kuzatuvchigaBuyruq({ amal: 'qongiroq', kimga: 313364362, matn: 'qalesiz' }, 5000);
+  const b = await k;
+  assert.strictEqual(b.kimga, 313364362);
+  assert.strictEqual(b.matn, 'qalesiz');
+  natija(b.id);
+  await p;
+});

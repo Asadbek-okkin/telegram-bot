@@ -317,7 +317,7 @@ function vsBuyruqBer() {
     clearTimeout(k.timer);
     const b = vsNavbat.shift();
     vsYuborilgan.set(b.id, b);
-    json(k.res, 200, { buyruq: { id: b.id, sid: b.sid, amal: b.amal || 'och', nom: b.nom, qil: b.qil, matn: b.matn, bilimId: b.bilimId } });
+    json(k.res, 200, { buyruq: { id: b.id, sid: b.sid, amal: b.amal || 'och', nom: b.nom, qil: b.qil, matn: b.matn, bilimId: b.bilimId, kimga: b.kimga } });
   }
 }
 
