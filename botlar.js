@@ -70,7 +70,7 @@ function qanchadan(s) {
   const d = Math.max(0, Math.floor((Date.now() - t) / 60000));
   const kun = Math.floor(d / 1440);
   const soat = Math.floor((d % 1440) / 60);
-  return kun ? `${kun} kun ${soat} soat` : soat ? `${soat} soat ${d % 60} daq` : `${d} daq`;
+  return kun ? `${kun} kun ${soat} soat` : soat ? `${soat} soat ${d % 60} daqiqa` : `${d} daqiqa`;
 }
 
 async function royxatMatni() {
@@ -83,7 +83,9 @@ async function royxatMatni() {
     if (h.ishlayapti) yoniq += 1;
     const izoh = h.ishlayapti === true ? 'ishlayapti' : h.ishlayapti === false ? `TO'XTAGAN (${h.izoh})` : h.izoh;
     const uzoq = h.ishlayapti && h.qachondan ? qanchadan(h.qachondan) : '';
-    m += `\n${belgi(h)} ${BELGI[b.id] || '🤖'} ${b.nomi}\n      ${izoh}${uzoq ? ` · ⏱ ${uzoq}dan beri` : ''}`;
+    // qayerda ishlashi ham ko'rinsin (kompyuterdagi botlar uchun ishga tushgan vaqt noma'lum — shuning uchun ⏱ yo'q edi)
+    const joy = b.joy === 'server' ? '☁️ serverda' : b.joy === 'kompyuter' ? '💻 ofis kompyuterida' : '';
+    m += `\n${belgi(h)} ${BELGI[b.id] || '🤖'} ${b.nomi}\n      ${izoh}${joy ? ` · ${joy}` : ''}${uzoq ? `\n      ⏱ ${uzoq}dan beri uzluksiz` : ''}`;
   }
   m += `\n\n${yoniq === jami ? '💪' : yoniq ? '⚡' : '😴'} Faol: ${yoniq}/${jami}`;
   m += "\n\n👇 Botni tanlang: oxirgi ishlari va boshqarish.";
@@ -99,7 +101,7 @@ function royxatTugmalari() {
 async function kartaMatni(b) {
   const h = await holat(b);
   let m = `${belgi(h)} ${b.nomi}\n📍 ${b.joy === 'server' ? 'Hetzner serveri' : b.joy === 'kompyuter' ? 'ofis kompyuteri' : 'aniqlanmagan'} · ${h.izoh}`;
-  if (h.qachondan) m += `\n⏱ ${h.qachondan} dan beri`;
+  if (h.qachondan && qanchadan(h.qachondan)) m += `\n⏱ ${qanchadan(h.qachondan)}dan beri uzluksiz ishlayapti`;
   let log = '';
   if (b.joy === 'server' && (await unit(b))) {
     const r = await ishga('journalctl', ['-u', await unit(b), '-n', '15', '--no-pager', '-o', 'short-iso']);
