@@ -269,10 +269,19 @@ async function handleCallback(cq) {
     return true;
   }
   if (amal === 'royxat') {
-    const s = royxat('saqlangan').slice(-20);
+    // 20 tadan sahifalab: eski bilimlar ham ko'rinsin va o'chirilsin
+    const hammasi = royxat('saqlangan');
+    const SAHIFA = 20;
+    const sahifalar = Math.max(1, Math.ceil(hammasi.length / SAHIFA));
+    const p = Math.min(Math.max(0, Number(arg) || 0), sahifalar - 1);
+    const bosh = p * SAHIFA;
+    const s = hammasi.slice(bosh, bosh + SAHIFA);
+    const nav = [];
+    if (p > 0) nav.push({ text: '◀️ Oldingi', callback_data: `bl:royxat:${p - 1}` });
+    if (p < sahifalar - 1) nav.push({ text: 'Keyingi ▶️', callback_data: `bl:royxat:${p + 1}` });
     await javob();
-    await tg().editMessageText(EGASI, msgId, s.length ? `📋 Saqlangan bilimlar (${royxat('saqlangan').length}):\n\n${s.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${qisqa(x.matn, 160)}`).join('\n')}\n\n🗑 — o'chirish` : "📋 Hali saqlangan bilim yo'q.", {
-      reply_markup: { inline_keyboard: [...s.map((x, i) => [{ text: `🗑 ${i + 1}`, callback_data: `bl:ochir:${x.id}` }]), [{ text: '⬅️ Orqaga', callback_data: 'bl:bosh' }]] },
+    await tg().editMessageText(EGASI, msgId, s.length ? `📋 Saqlangan bilimlar (${hammasi.length})${sahifalar > 1 ? ` · ${p + 1}/${sahifalar}-sahifa` : ''}:\n\n${s.map((x, i) => `${bosh + i + 1}. ${BELGI[x.tur] || '💡'} ${qisqa(x.matn, 160)}`).join('\n')}\n\n🗑 — o'chirish` : "📋 Hali saqlangan bilim yo'q.", {
+      reply_markup: { inline_keyboard: [...s.map((x, i) => [{ text: `🗑 ${bosh + i + 1}`, callback_data: `bl:ochir:${x.id}` }]), ...(nav.length ? [nav] : []), [{ text: '⬅️ Orqaga', callback_data: 'bl:bosh' }]] },
     });
     return true;
   }

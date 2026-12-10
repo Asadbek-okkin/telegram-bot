@@ -298,6 +298,26 @@ test('2+ bilim kutilsa «✅ Hammasini saqlash» tugmasi chiqadi va bosilsa hamm
   assert.strictEqual(bilim.royxat('kutilmoqda').length, 0);
 });
 
+test('📋 Saqlanganlar 20 tadan ko\'p bo\'lsa sahifalanadi — eski bilimni ham 🗑 bilan o\'chirish mumkin', async () => {
+  yangiPapka();
+  const ids = [];
+  for (let i = 1; i <= 24; i++) {
+    const x = bilim.qosh({ matn: `Qoida raqami ${i} haqida bilim`, tur: 'bilim', manba: 'guruh' });
+    ids.push(x.id);
+  }
+  const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+  await cb('bl:hammasi');
+  yuborilgan.length = 0;
+  await cb('bl:royxat');
+  let y = JSON.stringify(yuborilgan[yuborilgan.length - 1]);
+  assert.match(y, new RegExp(`bl:ochir:${ids[0]}`)); // birinchi (eng eski) bilim ko'rinadi
+  assert.match(y, /bl:royxat:1/); // keyingi sahifa tugmasi
+  await cb('bl:royxat:1');
+  y = JSON.stringify(yuborilgan[yuborilgan.length - 1]);
+  assert.match(y, new RegExp(`bl:ochir:${ids[23]}`));
+  assert.match(y, /21\. /);
+});
+
 test('kunlik hisobot belgilangan vaqtda bir marta, kutilayotgan bo\'lmasa yuborilmaydi', async () => {
   yangiPapka();
   await bilim.handleText(EGA, '/bilim_vaqt 18:30');
