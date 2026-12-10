@@ -83,7 +83,7 @@ function mainKeyboard() {
   return {
     keyboard: [
       [...kompyuter.KEYBOARD_ROWS[0], '🛡 Botlar'],
-      ...claudeSessiya.KEYBOARD_ROWS,
+      [...claudeSessiya.KEYBOARD_ROWS[0], require('./guruh-topshiriq').TUGMA],
       ['📊 Statistika', '🔄 Botni yangilash'],
       ['🏛 Majlis', BOSHQA_TUGMA],
     ],
@@ -331,6 +331,8 @@ async function shaxsiyXabar(message) {
       return 'izohlangan';
     }
   }
+  // 🎙 «👥 Guruhlar → gaplashish» mavzu kutyapti - matn Claude sessiyasiga emas, mavzu bo'lib ketsin
+  if (message.text && require('./guruh-topshiriq').kutyaptimi() && (await require('./guruh-topshiriq').handleText(CHAT_ID, message.text))) return 'ok';
   if (message.text && (await claudeSessiya.handleMessage(message))) return 'ok';
   if (message.text && (await claudeSavol.handleMessage(message))) return 'ok';
   if (message.text && (await claudeSessiya.handleFallback(message))) return 'ok';

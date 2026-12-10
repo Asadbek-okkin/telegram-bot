@@ -253,23 +253,109 @@ men sizdan o'rganaman, siz mendan. Shunday qilib hammamiz birga aqlliroq bo'lami
 
 const ELONLAR = { tan: { nomi: "o'zimni tanishtiray", matn: TANISHTIRUV }, bil: { nomi: '«Bilim daftari» yo\'nalishini e\'lon qilay', matn: BILIM_ELON } };
 
+// ---------------------------------------------------------------- 👥 «Guruhlar» tugmasi (asosiy menyu)
+const TUGMA = '👥 Guruhlar';
+const YORDAM = `👥 Guruhlarda bot nima qiladi
+
+🛠 Sizning topshirig'ingiz: kerakli xabarga (matn, rasm, video, ovoz, fayl) reply qilib @claude_asadbek_bot deb yozing
+(xohlasangiz nima qilishni ham qo'shing). Kompyuterdagi alohida «Guruh» Claude bajaradi, javob SHU YERGA keladi,
+guruhda faqat 👀 ✍ 👌.
+
+🗑 O'chirish: botning guruhdagi xabariga reply qilib «o'chir» deb yozing.
+
+😄 Boshqalar va Sirojiddinning «Claude»i: botni teg qilsa, unga reply qilsa yoki «Claude'ingiz / Claude Asadbek» desa —
+bot hazillashib javob beradi, lekin hech qanday buyruq bajarmaydi.
+
+Tugmalar:
+👋 O'zimni tanishtirish — guruhga bot haqida va u bilan qanday gaplashish haqida xabar.
+🎙 «Claude» bilan gaplashish — bot Sirojiddinning «Claude»iga o'zi gap ochadi (siz yoza olmaydigan guruhda ham).`;
+
+function menyu() {
+  const nomlar = Object.values(royxat);
+  const matn = `${TUGMA}\n\n${nomlar.length ? `Bot bor guruhlar:\n${nomlar.map((n) => `• ${n}`).join('\n')}` : "Bot hali birorta guruhda xabar ko'rmagan — guruhda kimdir bir marta yozsa, shu yerda chiqadi."}\n\nNima qilamiz?`;
+  return { matn, tugma: { inline_keyboard: [
+    [{ text: "👋 O'zimni tanishtirish", callback_data: 'gt:m:tan' }],
+    [{ text: '🎙 «Claude» bilan gaplashish', callback_data: 'gt:m:gap' }],
+    [{ text: '❓ Qanday ishlaydi', callback_data: 'gt:m:yordam' }],
+  ] } };
+}
+
+function guruhTanlash(tur, hammasi) {
+  const q = Object.entries(royxat).map(([id, nom]) => [{ text: `👥 ${nom.slice(0, 40)}`, callback_data: `gt:${tur}:${id}` }]);
+  if (hammasi && q.length > 1) q.push([{ text: '📣 Hammasiga', callback_data: `gt:${tur}:hammasi` }]);
+  q.push([{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]);
+  return { inline_keyboard: q };
+}
+
+// Guruhda oddiy a'zolarga yozish yopiqmi (faqat adminlar/AI'lar gapiradi)? 1 soat eslab qolinadi
+const aiGuruhKesh = new Map(); // gid -> {ha, vaqt}
+async function aiGuruhmi(gid) {
+  gid = String(gid);
+  const k = aiGuruhKesh.get(gid);
+  if (k && Date.now() - k.vaqt < 3600 * 1000) return k.ha;
+  const r = await tg.apiCall('getChat', { chat_id: gid }).catch(() => null);
+  const ha = !!(r && r.ok && r.result.permissions && r.result.permissions.can_send_messages === false);
+  aiGuruhKesh.set(gid, { ha, vaqt: Date.now() });
+  return ha;
+}
+
+let gapKutish = null; // {gid, vaqt} - «🎙 gaplashish»da guruh tanlandi, keyingi matn = mavzu
+
 async function handleText(chatId, text) {
   if (String(chatId) !== CHAT_ID) return false;
   const t = String(text).trim();
+  if (gapKutish && Date.now() - gapKutish.vaqt < 10 * 60 * 1000 && t && !t.startsWith('/') && !/^\p{Extended_Pictographic}/u.test(t)) {
+    const { gid } = gapKutish;
+    gapKutish = null;
+    await gapOch(gid, t);
+    await tg.sendMessage(CHAT_ID, `🎙 «${royxat[gid] || 'guruh'}»da «Claude»ga «${t.slice(0, 60)}» mavzusida gap ochildi.`);
+    return true;
+  }
+  gapKutish = null;
+  if (t === TUGMA) {
+    const { matn, tugma } = menyu();
+    await tg.sendMessage(CHAT_ID, matn, { reply_markup: tugma });
+    return true;
+  }
   const tur = /^\/tanishtir(@\w+)?$/i.test(t) ? 'tan' : /^\/bilim_elon(@\w+)?$/i.test(t) ? 'bil' : null;
   if (!tur) return false;
-  const q = Object.entries(royxat).map(([id, nom]) => [{ text: `👥 ${nom.slice(0, 40)}`, callback_data: `gt:${tur}:${id}` }]);
-  if (!q.length) {
+  if (!Object.keys(royxat).length) {
     await tg.sendMessage(CHAT_ID, `Bot hali birorta guruhda xabar ko'rmagan. Guruhda kimdir bir marta yozgach, ${t} ni qayta yuboring.`);
     return true;
   }
-  if (q.length > 1) q.push([{ text: '📣 Hammasiga', callback_data: `gt:${tur}:hammasi` }]);
-  await tg.sendMessage(CHAT_ID, `Qaysi guruhga ${ELONLAR[tur].nomi}?\n\n${ELONLAR[tur].matn}`, { reply_markup: { inline_keyboard: q } });
+  await tg.sendMessage(CHAT_ID, `Qaysi guruhga ${ELONLAR[tur].nomi}?\n\n${ELONLAR[tur].matn}`, { reply_markup: guruhTanlash(tur, true) });
   return true;
 }
 
 async function handleCallback(cq) {
   const data = cq.data || '';
+  const msgId = cq.message.message_id;
+  if (data.startsWith('gt:m:')) { // «👥 Guruhlar» menyusi
+    const qism = data.slice(5);
+    await tg.answerCallbackQuery(cq.id);
+    if (qism === 'bosh') { const { matn, tugma } = menyu(); await tg.editMessageText(CHAT_ID, msgId, matn, { reply_markup: tugma }); }
+    if (qism === 'yordam') await tg.editMessageText(CHAT_ID, msgId, YORDAM, { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
+    if (qism === 'tan') await tg.editMessageText(CHAT_ID, msgId, `👋 Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: guruhTanlash('tan', true) });
+    if (qism === 'gap') await tg.editMessageText(CHAT_ID, msgId, "🎙 Qaysi guruhda «Claude» bilan gaplashay? (keyin mavzu so'rayman)", { reply_markup: guruhTanlash('gap', false) });
+    return true;
+  }
+  const g = data.match(/^gt:gap:(.+)$/);
+  if (g) { // guruh tanlandi -> mavzu kutiladi (yoki «Mavzusiz»)
+    gapKutish = { gid: g[1], vaqt: Date.now() };
+    await tg.answerCallbackQuery(cq.id);
+    await tg.editMessageText(CHAT_ID, msgId, `🎙 «${royxat[g[1]] || 'guruh'}»: qaysi mavzuda gaplashay? Mavzuni yozing — yoki tugmani bosing.`, {
+      reply_markup: { inline_keyboard: [[{ text: '🎲 Mavzusiz — o\'zing tanla', callback_data: `gt:gm:${g[1]}` }], [{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] },
+    });
+    return true;
+  }
+  const gm = data.match(/^gt:gm:(.+)$/);
+  if (gm) {
+    gapKutish = null;
+    await tg.answerCallbackQuery(cq.id, { text: 'Gap ochilmoqda…' });
+    await gapOch(gm[1], '');
+    await tg.editMessageText(CHAT_ID, msgId, `🎙 «${royxat[gm[1]] || 'guruh'}»da «Claude»ga gap ochildi.`);
+    return true;
+  }
   const m = data.match(/^gt:(tan|bil):(.+)$/);
   if (!m) return false;
   const kim = m[2];
@@ -302,6 +388,8 @@ async function handleGroupMessage(message) {
     let m = await botgaQaratilgan(message);
     // teg/reply bo'lmasa ham, botni nomi bilan tilga olsa («Claude'ingiz», «Claude Asadbek», «Asadbekning boti»)
     if (m === null && NOMI_ATALDI.test(String(message.text || message.caption || ''))) m = String(message.text || message.caption).trim();
+    // «AI'lar kengashi» kabi faqat AI'lar yozadigan guruhda (a'zolarga yozish yopiq) - «Claude»ning har bir matnli xabariga
+    if (m === null && message.from.first_name === 'Claude' && message.text && (await aiGuruhmi(message.chat.id))) m = message.text.trim();
     if (m === null) return false;
     return suhbat(message, m);
   }
@@ -365,4 +453,6 @@ async function handleGroupMessage(message) {
   return true;
 }
 
-module.exports = { handleGroupMessage, handleText, handleCallback };
+const kutyaptimi = () => !!(gapKutish && Date.now() - gapKutish.vaqt < 10 * 60 * 1000);
+
+module.exports = { TUGMA, kutyaptimi, handleGroupMessage, handleText, handleCallback };
