@@ -67,14 +67,14 @@ function holatMatni() {
 }
 
 // ---------------------------------------------------------------- yoqish (Wake-on-LAN)
-// Server ofis tarmog'ida emas, shuning uchun o'zi "uyg'ot" signalini yubora olmaydi. Ofisdagi doim yoqiq
+// Server ofis tarmog'ida emas, shuning uchun o'zi "uyg'ot" signalini yubora olmaydi. Ofisdagi doim yoniq
 // kompyuter (192.168.1.68, Jarvis uyg'otuvchisi) har 15 s da POST /uygotuvchi so'raydi; tugma bosilgan
 // bo'lsa {uygot:true} oladi va tarmoqqa Wake-on-LAN paketini yuboradi.
 let uygotishSorovi = null; // {vaqt, chatId, msgId}
 let oxirgiUygotuvchi = 0; // uyg'otuvchi oxirgi marta qachon so'radi
 const UYGOTISH_MUDDAT_MS = 3 * 60 * 1000;
 
-const UYGOTUVCHI_JIM_MS = 3 * 60 * 1000; // shuncha jim bo'lsa - doim yoqiq kompyuter bilan aloqa yo'q
+const UYGOTUVCHI_JIM_MS = 3 * 60 * 1000; // shuncha jim bo'lsa - doim yoniq kompyuter bilan aloqa yo'q
 let oxirgiUygotuvchiHolat = null;
 
 function uygotuvchiUlanganmi() {
@@ -82,10 +82,10 @@ function uygotuvchiUlanganmi() {
 }
 
 function ikkinchiKompMatni() {
-  if (!oxirgiUygotuvchi) return "\n\n🖧 Doim yoqiq kompyuter (192.168.1.68): hali ulanmagan.";
+  if (!oxirgiUygotuvchi) return "\n\n🖥 Doim yoniq kompyuter (192.168.1.68): hali ulanmagan.";
   return uygotuvchiUlanganmi()
-    ? "\n\n🖧 Doim yoqiq kompyuter (192.168.1.68): 🟢 aloqa bor"
-    : `\n\n🖧 Doim yoqiq kompyuter (192.168.1.68): 🔴 aloqa yo'q (oxirgi: ${toshkentVaqti(oxirgiUygotuvchi)})`;
+    ? "\n\n🖥 Doim yoniq kompyuter (192.168.1.68): 🟢 aloqa bor"
+    : `\n\n🖥 Doim yoniq kompyuter (192.168.1.68): 🔴 aloqa yo'q (oxirgi: ${toshkentVaqti(oxirgiUygotuvchi)})`;
 }
 
 function holatTugmalari() {
@@ -99,15 +99,15 @@ function holatTugmalari() {
   const QISQA = { yandex: 'Yandex', telegram: 'Telegram', bazis: 'Bazis', '1c': '1C' };
   const dasturlar = pc.dasturlar
     ? Object.keys(DASTUR_NOMI).map((d) => (pc.dasturlar[d]
-      ? { text: `🟢 ${QISQA[d] || DASTUR_NOMI[d]} ✖`, callback_data: `pc:d:${d}:yop` }
-      : { text: `⚪ ${QISQA[d] || DASTUR_NOMI[d]} ▶`, callback_data: `pc:d:${d}:yoq` }))
+      // ✖/▶ belgisi tushunarsiz edi — amal so'z bilan yoziladi
+      ? { text: `🟢 ${QISQA[d] || DASTUR_NOMI[d]} — yopish`, callback_data: `pc:d:${d}:yop` }
+      : { text: `⚪ ${QISQA[d] || DASTUR_NOMI[d]} — ochish`, callback_data: `pc:d:${d}:yoq` }))
     : [];
   const dasturQatorlari = [];
   for (let i = 0; i < dasturlar.length; i += 2) dasturQatorlari.push(dasturlar.slice(i, i + 2));
   const quvvat = pc.ochirish
     ? [{ text: "✖ O'chirish/qayta yuklashni bekor qilish", callback_data: 'pc:bekor' }]
-    : [
-      { text: '⚡ Yoqish', callback_data: 'pc:yoq' },
+    : [ // kompyuter yoniq — «⚡ Yoqish» tugmasi bu yerda keraksiz edi
       { text: '🔁 Qayta yuklash', callback_data: 'pc:qayta?' },
       { text: "⏻ O'chirish", callback_data: 'pc:ochir?' },
     ];
@@ -468,12 +468,12 @@ async function tekshir() {
   }
   oxirgiYoniq = yoniq;
 
-  // Doim yoqiq kompyuter (192.168.1.68, uyg'otuvchi) bilan aloqa uzilsa / tiklansa - bir marta xabar
+  // Doim yoniq kompyuter (192.168.1.68, uyg'otuvchi) bilan aloqa uzilsa / tiklansa - bir marta xabar
   const ulangan = oxirgiUygotuvchi ? uygotuvchiUlanganmi() : null;
   if (ulangan !== null && oxirgiUygotuvchiHolat !== null && ulangan !== oxirgiUygotuvchiHolat) {
     await tg.sendMessage(CHAT_ID, ulangan
-      ? `🖧 Doim yoqiq kompyuter (192.168.1.68) bilan aloqa TIKLANDI (${toshkentVaqti()}).`
-      : `⚠️ Doim yoqiq kompyuter (192.168.1.68) bilan aloqa UZILDI (oxirgi: ${toshkentVaqti(oxirgiUygotuvchi)}).\n`
+      ? `🖥 Doim yoniq kompyuter (192.168.1.68) bilan aloqa TIKLANDI (${toshkentVaqti()}).`
+      : `⚠️ Doim yoniq kompyuter (192.168.1.68) bilan aloqa UZILDI (oxirgi: ${toshkentVaqti(oxirgiUygotuvchi)}).\n`
         + "U o'chgan, interneti uzilgan yoki uyg'otuvchi dasturi to'xtagan. Shu paytda kompyuterni masofadan yoqib bo'lmaydi.");
   }
   if (ulangan !== null) oxirgiUygotuvchiHolat = ulangan;
