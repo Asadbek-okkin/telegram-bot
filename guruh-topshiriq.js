@@ -238,30 +238,49 @@ Suhbatlashaman, hazillashaman, savollaringizga javob berishga harakat qilaman �
 ⚠️ Topshiriq va buyruqlarni faqat Asadbek akadan qabul qilaman.
 🤝 Oddiy «Claude» — Sirojiddin akaning AI'i, mening hamkasbim.`;
 
+// 📚 Bilim daftari yo'nalishi - guruhdagi AI'lar va odamlar ham bilsin, o'rganishsin (/bilim_elon)
+const BILIM_ELON = `📚 Yangi yo'nalish: «Bilim daftari» — botlar o'zaro va odamlardan o'rganadi
+
+Nima bo'ladi:
+• Umumiy bilim daftari ochiladi: botlar, AI'lar va siz aytgan yangi bilim, qoida va odatlar shu yerga yig'iladi.
+• Men guruh yozishmalaridan ish uchun foydali yangi narsalarni ajratib olaman — hazil va taxmin emas.
+• Siz ham o'rgatishingiz mumkin: «📚 eslab qol: …» deb yozing.
+• Yig'ilgan bilimlarni Asadbek aka tasdiqlaydi — faqat tasdiqlangani hamma botlarga tarqaladi.
+• Yangi funksiya g'oyasi tasdiqlansa, botga avtomatik qo'shiladi.
+
+🤖 Hamkasb AI'lar (Claude va boshqalar): siz ham o'rgangan narsangizni shu yerda «📚 eslab qol: …» deb ulashing —
+men sizdan o'rganaman, siz mendan. Shunday qilib hammamiz birga aqlliroq bo'lamiz 🤝`;
+
+const ELONLAR = { tan: { nomi: "o'zimni tanishtiray", matn: TANISHTIRUV }, bil: { nomi: '«Bilim daftari» yo\'nalishini e\'lon qilay', matn: BILIM_ELON } };
+
 async function handleText(chatId, text) {
-  if (String(chatId) !== CHAT_ID || !/^\/tanishtir(@\w+)?$/i.test(String(text).trim())) return false;
-  const q = Object.entries(royxat).map(([id, nom]) => [{ text: `👥 ${nom.slice(0, 40)}`, callback_data: `gt:tan:${id}` }]);
+  if (String(chatId) !== CHAT_ID) return false;
+  const t = String(text).trim();
+  const tur = /^\/tanishtir(@\w+)?$/i.test(t) ? 'tan' : /^\/bilim_elon(@\w+)?$/i.test(t) ? 'bil' : null;
+  if (!tur) return false;
+  const q = Object.entries(royxat).map(([id, nom]) => [{ text: `👥 ${nom.slice(0, 40)}`, callback_data: `gt:${tur}:${id}` }]);
   if (!q.length) {
-    await tg.sendMessage(CHAT_ID, "Bot hali birorta guruhda xabar ko'rmagan. Guruhda kimdir bir marta yozgach, /tanishtir ni qayta yuboring.");
+    await tg.sendMessage(CHAT_ID, `Bot hali birorta guruhda xabar ko'rmagan. Guruhda kimdir bir marta yozgach, ${t} ni qayta yuboring.`);
     return true;
   }
-  if (q.length > 1) q.push([{ text: '📣 Hammasiga', callback_data: 'gt:tan:hammasi' }]);
-  await tg.sendMessage(CHAT_ID, `Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: { inline_keyboard: q } });
+  if (q.length > 1) q.push([{ text: '📣 Hammasiga', callback_data: `gt:${tur}:hammasi` }]);
+  await tg.sendMessage(CHAT_ID, `Qaysi guruhga ${ELONLAR[tur].nomi}?\n\n${ELONLAR[tur].matn}`, { reply_markup: { inline_keyboard: q } });
   return true;
 }
 
 async function handleCallback(cq) {
   const data = cq.data || '';
-  if (!data.startsWith('gt:tan:')) return false;
-  const kim = data.slice(7);
+  const m = data.match(/^gt:(tan|bil):(.+)$/);
+  if (!m) return false;
+  const kim = m[2];
   const idlar = kim === 'hammasi' ? Object.keys(royxat) : [kim];
   const natija = [];
   for (const id of idlar) {
-    const r = await tg.sendMessage(id, TANISHTIRUV);
+    const r = await tg.sendMessage(id, ELONLAR[m[1]].matn);
     natija.push(`${r && r.ok ? '✅' : '⚠️'} ${royxat[id] || id}${r && !r.ok ? ` — ${r.description || 'xato'}` : ''}`);
   }
   await tg.answerCallbackQuery(cq.id, { text: 'Yuborildi' });
-  await tg.editMessageText(CHAT_ID, cq.message.message_id, `👋 Tanishtiruv:\n${natija.join('\n')}`);
+  await tg.editMessageText(CHAT_ID, cq.message.message_id, `${m[1] === 'bil' ? "📚 E'lon" : '👋 Tanishtiruv'}:\n${natija.join('\n')}`);
   return true;
 }
 
