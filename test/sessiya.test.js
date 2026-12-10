@@ -82,7 +82,7 @@ test('jonli karta tushunarli: soxta jarayon chizig\'i yo\'q, sessiya nomi belgil
   const s = { mavzu: 'Guruh boti buyruqlari', qadamlar: [{ b: '💻', m: 'Buyruq — Bilimlarni qayta o\'qish' }], qadamSoni: 1 };
   const m = cs.jarayonMatni(s, { matn: 'salom' }, { boshlandi: Date.now(), iboraBosh: 0 }, 0);
   assert.doesNotMatch(m, /[▓░]/);
-  assert.match(m, /🗂 Sessiya: Guruh boti buyruqlari/);
+  assert.match(m, /🗂 Sessiya: \S+ Guruh boti buyruqlari/); // rangli belgi + nom
   assert.match(m, /🔧 Bajarilgan harakatlar: 1 ta/);
 });
 
@@ -94,6 +94,21 @@ test('🧠 qaysi model ishlayotgani jonli kartada ko\'rinadi', async () => {
   assert.strictEqual(cs.modelNomi('claude-sonnet-5-5'), 'Sonnet 5.5');
   assert.strictEqual(cs.modelNomi('claude-fable-5-2'), 'Fable 5.2');
   assert.strictEqual(cs.modelNomi('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+});
+
+test('har sessiyaning o\'z rangli belgisi bor va unga o\'zingiz nom bera olasiz — hamma xabarda ko\'rinadi', async () => {
+  const sid = '55555555-5555-5555-5555-555555555555';
+  await sorov('/holat', { sid, holat: 'tayyor', mavzu: 'Guruh boti buyruqlari' });
+  const s = cs._sinov.sessiya(sid);
+  const r = cs.rang(s);
+  assert.match(r, /^(🟦|🟩|🟪|🟧|🟥|🟫|🟨|⬛)$/);
+  assert.strictEqual(cs.rang(s), r); // har doim bir xil
+  // ✏️ Nom berish tugmasi -> keyingi matn sessiya nomi bo'ladi
+  await cs.handleCallback({ id: 'c', data: `cs:nom:${sid.slice(0, 12)}`, message: { message_id: 1 } });
+  assert.strictEqual(await cs.handleMessage({ message_id: 2, text: 'Botni kuchaytirish' }), true);
+  const j = cs.jarayonMatni(s, { matn: 'x' }, { boshlandi: Date.now(), iboraBosh: 0 }, 0);
+  assert.match(j, new RegExp(`${r} Botni kuchaytirish`));
+  assert.doesNotMatch(j, /Guruh boti buyruqlari/);
 });
 
 test('bo\'sh sessiya xabarni olib uyg\'onmasa - xabar yo\'qolmaydi, navbatga qaytadi va ogohlantiriladi', async () => {

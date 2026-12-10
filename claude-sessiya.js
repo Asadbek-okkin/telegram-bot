@@ -45,9 +45,25 @@ function qachon(ms) {
   return `${Math.floor(s / 86400)} kun ${Math.floor((s % 86400) / 3600)} soat oldin`; // «36 soat» emas — «1 kun 12 soat»
 }
 
+// ✏️ Siz bergan nomlar (sid -> nom): sessiya yopilib qayta ochilsa ham saqlanadi
+const NOMLAR_FAYL = FAYL.replace(/\.json$/, '-nomlar.json');
+let nomlar = {};
+try { nomlar = JSON.parse(fs.readFileSync(NOMLAR_FAYL, 'utf8')) || {}; } catch {}
+let nomKutSid = null; // «✏️ Nom berish» bosilgan - keyingi matn shu sessiya nomi
+
 function nomi(s) {
-  return s.mavzu || 'Yangi sessiya';
+  return nomlar[s.sid] || s.mavzu || 'Yangi sessiya';
 }
+
+// 🎨 Har sessiyaning doimiy rangli belgisi - qaysi xabar qaysi sessiyadan ekani bir qarashda ko'rinadi
+// (holat belgilari 🟢🟡⚪🟠 doiralar - bular kvadrat, aralashmaydi)
+const RANGLAR = ['🟦', '🟩', '🟪', '🟧', '🟥', '🟫', '🟨', '⬛'];
+function rang(s) {
+  let h = 0;
+  for (const c of String(s.sid || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return RANGLAR[h % RANGLAR.length];
+}
+const sNom = (s) => `${rang(s)} ${nomi(s)}`;
 
 function belgi(s) {
   if (s.holat === 'ishlayapti') return Date.now() - s.oxirgi > JIM_MS ? '🟠' : '🟢';
@@ -82,7 +98,7 @@ function royxat() {
   const loyihalar = new Set(list.map((s) => s.loyiha));
   let m = `${ogohlantirish()}🤖 Claude Code — ${list.length} ta sessiya\n`;
   list.forEach((s, i) => {
-    m += `\n${belgi(s)} ${i + 1}. ${nomi(s)}`;
+    m += `\n${belgi(s)} ${i + 1}. ${sNom(s)}`;
     if (loyihalar.size > 1) m += `  📁 ${s.loyiha}`;
     m += `\n      ${holatQisqa(s)}${s.model ? ` · 🧠 ${modelNomi(s.model)}` : ''}`;
   });
@@ -105,7 +121,7 @@ function qisqart(t, n) {
 }
 
 function tugmalar(list) {
-  const q = list.slice(0, 10).map((s, i) => [{ text: `${belgi(s)} ${i + 1}. ${qisqart(nomi(s), 34)}`, callback_data: `cs:och:${s.sid.slice(0, 12)}` }]);
+  const q = list.slice(0, 10).map((s, i) => [{ text: `${belgi(s)} ${i + 1}. ${rang(s)} ${qisqart(nomi(s), 32)}`, callback_data: `cs:och:${s.sid.slice(0, 12)}` }]);
   q.push([{ text: '🧩 Yopilgan sessiyani ochish', callback_data: 'cs:vs' }]); // avval faqat «Kompyuter» panelida edi
   q.push([{ text: '📊 Limit', callback_data: 'cs:limit' }, { text: '🔄 Yangilash', callback_data: 'cs:yangila' }]);
   return { inline_keyboard: q };
@@ -124,7 +140,7 @@ function mdTozala(t) {
 // Bitta sessiya kartasi: holat + oxirgi natija; karta ochiq turganda yozilgan matn shu sessiyaga ketadi.
 function karta(s) {
   const raqam = tartibli().findIndex((x) => x.sid === s.sid) + 1;
-  let m = `${belgi(s)} ${raqam}. ${nomi(s)}\n📁 ${s.loyiha} · ${holatQisqa(s)}${modelQator(s)}`;
+  let m = `${belgi(s)} ${raqam}. ${sNom(s)}\n📁 ${s.loyiha} · ${holatQisqa(s)}${modelQator(s)}`;
   if (s.natija) {
     const nt = mdTozala(s.natija);
     const n = nt.length > 2500 ? '…' + nt.slice(-2500) : nt;
@@ -140,7 +156,8 @@ function karta(s) {
 
 function kartaTugmalari(s) {
   const q = [[{ text: '⬅️ Ro\'yxat', callback_data: 'cs:yangila' }]];
-  if (s) q.unshift([{ text: '⏹ Sessiyani yopish', callback_data: `cs:yop?:${s.sid.slice(0, 12)}` }]);
+  if (s) q.unshift([{ text: '✏️ Nom berish', callback_data: `cs:nom:${s.sid.slice(0, 12)}` },
+    { text: '⏹ Sessiyani yopish', callback_data: `cs:yop?:${s.sid.slice(0, 12)}` }]);
   if (s && s.natija && s.natija.length > 2500) q.unshift([{ text: "📄 To'liq javobni o'qish", callback_data: `cs:tol:${s.sid.slice(0, 12)}` }]);
   return { inline_keyboard: q };
 }
@@ -193,7 +210,7 @@ const modelQator = (s) => (s.model ? `\n🧠 Model: ${modelNomi(s.model)}` : '')
 
 function jarayonMatni(s, n, j, i) {
   const ibora = IBORALAR[(j.iboraBosh + i) % IBORALAR.length];
-  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n🗂 Sessiya: ${s.mavzu || s.loyiha}${modelQator(s)}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
+  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n🗂 Sessiya: ${sNom(s)}${modelQator(s)}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
 }
 
 function jarayonTugat(sid, s) {
@@ -205,7 +222,7 @@ function jarayonTugat(sid, s) {
   const tez = ms < 60 * 1000; // 1 daqiqadan tez bitgan ish — ⚡, qolgani — 🎉
   const sarlavha = tez ? `⚡ Chaqmoqdek! Bajarildi (${vaqt})` : `✅ Bajarildi (${vaqt})`;
   for (const n of j.xabarlar) {
-    tg.editMessageText(CHAT_ID, n.ackId, `${sarlavha} — javob pastda 👇\n🗂 Sessiya: ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
+    tg.editMessageText(CHAT_ID, n.ackId, `${sarlavha} — javob pastda 👇\n🗂 Sessiya: ${sNom(s)}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
     if (n.asilId) tg.reaksiya(CHAT_ID, n.asilId, tez ? '⚡' : '🎉'); // topshirig'ingizga tabrik reaksiyasi
   }
 }
@@ -264,7 +281,7 @@ function yetkazishTekshir(hozir = Date.now()) {
     delete s.yetkazildi;
     s.uygonmadi = true;
     ogoh.push(s.sid);
-    tg.sendMessage(CHAT_ID, `⚠️ «${nomi(s)}» sessiyasi uyg'onmadi — xabaringiz yo'qolmadi, navbatda turibdi.\n`
+    tg.sendMessage(CHAT_ID, `⚠️ «${sNom(s)}» sessiyasi uyg'onmadi — xabaringiz yo'qolmadi, navbatda turibdi.\n`
       + "Sessiya keyingi harakatida oladi. Tezlashtirish uchun kompyuterda VS Code'da shu sessiyani ochib istalgan xabar yozing.").catch(() => {});
   }
   if (ogoh.length) saqla();
@@ -471,7 +488,7 @@ async function bildir(s, xabar, qaydQil = true) {
   if (qaydQil) statistika.qayd('claude_javob');
   let x = xabar.trim();
   if (x.length > 20000) x = '…(boshi qisqartirildi)\n' + x.slice(-20000);
-  const bosh = `🤖 Claude javobi — ${s.mavzu || s.loyiha}\n📁 ${s.loyiha}${modelQator(s)}\n\n`;
+  const bosh = `🤖 Claude javobi — ${sNom(s)}\n📁 ${s.loyiha}${modelQator(s)}\n\n`;
   const oxiri = "\n\n↩️ Javob yozing yoki 🎤 ovozli xabar yuboring — shu sessiyaga boradi va Claude davom etadi.";
   const qismlar = qismlarga(mdTozala(x) || '(matn yo‘q)');
   s.bildirishIdlar = [];
@@ -577,6 +594,15 @@ async function handleCallback(cq) {
   const data = cq.data || '';
   if (!data.startsWith('cs:')) return false;
   const msgId = cq.message.message_id;
+  if (data.startsWith('cs:nom:')) { // ✏️ sessiyaga o'zingiz nom berasiz - hamma xabarda shu nom ko'rinadi
+    const s = Object.values(sessiyalar).find((x) => x.sid.startsWith(data.slice(7)));
+    await tg.answerCallbackQuery(cq.id);
+    if (!s) return true;
+    nomKutSid = s.sid;
+    yozishSid = null;
+    await tg.sendMessage(CHAT_ID, `✏️ ${sNom(s)} — yangi nomini yozing (masalan: «Klaviatura», «SSH tunnel», «Bot ishlari»):`);
+    return true;
+  }
   if (data === 'cs:limit') {
     await tg.answerCallbackQuery(cq.id);
     require('./claude-limit').yuborYangi(CHAT_ID, msgId, // kompyuterdan hozirgi foizni so'rab ko'rsatadi (fonda — bot kutib qolmasin)
@@ -694,7 +720,7 @@ async function yubor(s, text, message) {
     : s.holat === 'kutyapti'
       ? "Claude hozir boshqa savolingizga javob kutyapti — avval o'sha savolga javob bering; xabar keyin yetkaziladi."
       : 'Claude bo\'sh turgan edi — hozir uyg\'otiladi.';
-  const r = await tg.sendMessage(CHAT_ID, `📨 Yuborildi → ${nomi(s)}\n${qachonOladi}`, { reply_to_message_id: message.message_id });
+  const r = await tg.sendMessage(CHAT_ID, `📨 Yuborildi → ${sNom(s)}\n${qachonOladi}`, { reply_to_message_id: message.message_id });
   navbatgaQoy(s, text, r && r.ok ? r.result.message_id : null, message.message_id);
 }
 
@@ -702,6 +728,16 @@ async function yubor(s, text, message) {
 async function handleMessage(message) {
   const text = (message.text || '').trim();
   if (!text) return false;
+  if (nomKutSid) { // ✏️ Nom berish
+    const sid = nomKutSid;
+    nomKutSid = null;
+    if (text.startsWith('/') || /^\p{Extended_Pictographic}/u.test(text)) return false; // boshqa tugma bosildi
+    nomlar[sid] = text.slice(0, 60);
+    try { fs.writeFileSync(NOMLAR_FAYL, JSON.stringify(nomlar)); } catch (e) { console.error('sessiya nomlari:', e.message); }
+    const s = sessiyalar[sid] || { sid };
+    await tg.sendMessage(CHAT_ID, `✅ Sessiya nomi: ${sNom(s)}`);
+    return true;
+  }
   const replyId = message.reply_to_message && message.reply_to_message.message_id;
   if (replyId) {
     const s = Object.values(sessiyalar).find((x) => x.bildirishId === replyId || (x.bildirishIdlar || []).includes(replyId));
@@ -836,7 +872,7 @@ async function rasmCallback(cq, data, msgId) {
   }
   const s = Object.values(sessiyalar).find((x) => x.sid.startsWith(bosh));
   if (!s) { await tg.editMessageText(CHAT_ID, msgId, 'Bu sessiya yopilgan, rasm yuborilmadi.'); return true; }
-  await tg.editMessageText(CHAT_ID, msgId, `${rasmmi(k.message) ? '🖼' : '📎'} → ${nomi(s)}`);
+  await tg.editMessageText(CHAT_ID, msgId, `${rasmmi(k.message) ? '🖼' : '📎'} → ${sNom(s)}`);
   await rasmniSessiyaga(s, k.message);
   return true;
 }
@@ -859,5 +895,5 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir, modelNomi,
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir, modelNomi, rang,
   _sinov: { navbatgaQoy, sessiya: (sid) => sessiyalar[sid] } };
