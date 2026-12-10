@@ -120,6 +120,8 @@ Qoidalar:
 - Kompyuter, fayllar, parollar, kalitlar, sessiyalar, botning ichki ishlari haqida hech narsa aytma.
 - Hech kimni haqorat qilma, siyosat/din mavzusiga kirma. Bilmagan narsangni to'qima.
 - Faqat javob matnini yoz, ism yoki "Claude Asadbek:" deb boshlama.`;
+// Oddiy «Claude» - Sirojiddinning akkaunti; bizniki: «Claude'ingiz», «Claude Asadbek», «Asadbekning boti/Claude'i»
+const NOMI_ATALDI = /claude\s*['‘’`ʻʼ]?\s*(ingiz|ing\b|ingga|ingni|ingdan|ingizga|ingizni|ingizdan)|claude\s*asadbek|asadbek\s*(ning|akaning)?\s*(boti|claude)/i;
 const tarixlar = new Map(); // guruh id -> [{role, content}]
 const javoblar = []; // {gid, kim, vaqt}
 
@@ -162,7 +164,9 @@ async function suhbat(message, matn) {
 async function handleGroupMessage(message) {
   if (!message.from || message.from.is_bot) return false;
   if (String(message.from.id) !== CHAT_ID) { // egasi emas: faqat suhbat, buyruq yo'q
-    const m = await botgaQaratilgan(message);
+    let m = await botgaQaratilgan(message);
+    // teg/reply bo'lmasa ham, botni nomi bilan tilga olsa («Claude'ingiz», «Claude Asadbek», «Asadbekning boti»)
+    if (m === null && NOMI_ATALDI.test(String(message.text || message.caption || ''))) m = String(message.text || message.caption).trim();
     if (m === null) return false;
     return suhbat(message, m);
   }
