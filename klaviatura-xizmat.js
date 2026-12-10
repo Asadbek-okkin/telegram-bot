@@ -115,28 +115,54 @@ function qurilmaBelgila(req, q, v, a) {
 const ovozKunlik = new Map(); // qurilma|kun -> soni
 // 🌐 Ovozli tarjima (sinov): o'zbek/rus/ingliz tilida gapiriladi, boshqa tilda matn qaytadi.
 // avto: o'zbekcha -> ruscha, ruscha/inglizcha -> o'zbekcha; uz/ru/en: qaysi tilda gapirilsa ham shu tilga.
-const TIL_NOMI = { uz: "o'zbek (lotin yozuvi, o', g', sh, ch harflari bilan)", ru: 'rus', en: 'ingliz' };
-function tarjimaKorsatma(tarjima) {
-  const qoida = tarjima === 'avto'
-    ? "Agar o'zbekcha gapirilgan bo'lsa - rus tiliga tarjima qil. Agar ruscha yoki inglizcha gapirilgan bo'lsa - " +
-      `${TIL_NOMI.uz} tiliga tarjima qil.`
-    : `Qaysi tilda gapirilgan bo'lmasin (o'zbek, rus yoki ingliz), ${TIL_NOMI[tarjima]} tiliga tarjima qil.`;
-  return `Bu ovozni tingla va aytilgan gapni tarjima qil. ${qoida} Ma'nosini to'liq va tabiiy saqla, tinish belgilarini qo'y. ` +
-    "Faqat tarjima matnini qaytar - asl matn, izoh yoki tushuntirish yozma. Hech narsa eshitilmasa bo'sh qaytar.";
+// Ikki bosqich: 1) ovoz asl tilida matnga (til aniqlanadi); 2) matn tarjima qilinadi.
+// Bitta bosqichda (ovoz + "tarjima qil") Gemini tarjima o'rniga shunchaki yozib yoki kirillga o'girib qo'yardi.
+const TIL_NOMI = {
+  uz: "Uzbek in Uzbek Latin script (with o', g', sh, ch)",
+  ru: 'Russian (Cyrillic script)',
+  en: 'English',
+};
+
+const ovozQism = (audio) => ({ inline_data: { mime_type: 'audio/aac', data: audio.toString('base64') } });
+
+// avto rejimda qaysi tilga: o'zbekcha -> ruscha, qolgani -> o'zbekcha
+const tarjimaTili = (tarjima, aytilgan) => (tarjima === 'avto' ? (aytilgan === 'uz' ? 'ru' : 'uz') : tarjima);
+
+async function tarjimaQil(audio, tarjima) {
+  const j = await gemini([ovozQism(audio), { text:
+    'Transcribe this audio verbatim in the language it is spoken (Uzbek, Russian or English). ' +
+    "Uzbek must be written in Uzbek Latin script (o', g', sh, ch), Russian in Cyrillic. " +
+    'Reply as JSON: {"til": "uz" | "ru" | "en", "matn": "<transcript>"}. If nothing is audible, matn is "".' }], true);
+  let d;
+  try { d = JSON.parse(j); } catch { d = { til: 'uz', matn: j }; }
+  const matn = String((d && d.matn) || '').trim();
+  if (!matn) return '';
+  const aytilgan = ['uz', 'ru', 'en'].includes(d.til) ? d.til : 'uz';
+  const maqsad = tarjimaTili(tarjima, aytilgan);
+  if (maqsad === aytilgan) return matn;
+  return gemini([{ text:
+    `Translate the following text into ${TIL_NOMI[maqsad]}. Translate the meaning naturally, as a native speaker would say it. ` +
+    'Return ONLY the translation - no quotes, no notes, no original text.\n\n' + matn }]);
 }
 
 function ovozMatni(audio, til, tarjima) {
+  if (tarjima) return tarjimaQil(audio, tarjima);
+  const korsatma = til === 'ru' ? 'Транскрибируй это аудио дословно на русском. Верни только текст.'
+    : til === 'en' ? 'Transcribe this audio verbatim in English. Return only the text.'
+      : "Bu ovozni so'zma-so'z o'zbek tilida matnga aylantir. Sof o'zbek adabiy imlosida, lotin yozuvida yoz " +
+        "(o', g', sh, ch harflari bilan; tinish belgilarini qo'y). Faqat aytilgan matnni qaytar, izoh yozma. " +
+        "Hech narsa eshitilmasa bo'sh qaytar.";
+  return gemini([ovozQism(audio), { text: korsatma }]);
+}
+
+function gemini(parts, jsonJavob) {
   return new Promise((resolve, reject) => {
     const kalit = process.env.PM_GEMINI_API_KEY;
     if (!kalit) return reject(new Error("Gemini kaliti yo'q"));
     const model = process.env.PM_GEMINI_MODEL || 'gemini-2.5-flash';
-    const korsatma = tarjima ? tarjimaKorsatma(tarjima) : til === 'ru' ? 'Транскрибируй это аудио дословно на русском. Верни только текст.'
-      : til === 'en' ? 'Transcribe this audio verbatim in English. Return only the text.'
-        : "Bu ovozni so'zma-so'z o'zbek tilida matnga aylantir. Sof o'zbek adabiy imlosida, lotin yozuvida yoz " +
-          "(o', g', sh, ch harflari bilan; tinish belgilarini qo'y). Faqat aytilgan matnni qaytar, izoh yozma. " +
-          "Hech narsa eshitilmasa bo'sh qaytar.";
-    const body = JSON.stringify({ contents: [{ role: 'user', parts: [
-      { inline_data: { mime_type: 'audio/aac', data: audio.toString('base64') } }, { text: korsatma }] }] });
+    const sorov = { contents: [{ role: 'user', parts }] };
+    if (jsonJavob) sorov.generationConfig = { responseMimeType: 'application/json' };
+    const body = JSON.stringify(sorov);
     const r = require('https').request({
       hostname: 'generativelanguage.googleapis.com', path: `/v1beta/models/${model}:generateContent?key=${kalit}`,
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, timeout: 35000,
@@ -515,4 +541,4 @@ function start(adminChatId) {
   }, 60 * 60 * 1000);
 }
 
-module.exports = { handleHttp, handleText, guruhXabari, start };
+module.exports = { handleHttp, handleText, guruhXabari, start, _sinov: { ovozMatni, tarjimaTili } };
