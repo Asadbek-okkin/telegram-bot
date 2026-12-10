@@ -77,12 +77,13 @@ function yuklab(url, qadam = 0) {
   });
 }
 
-function hujjatYubor(chatId, buf, faylNomi, caption, usul = 'sendDocument', maydon = 'document', tur = 'application/vnd.android.package-archive') {
+function hujjatYubor(chatId, buf, faylNomi, caption, usul = 'sendDocument', maydon = 'document', tur = 'application/vnd.android.package-archive', ovozsiz = false) {
   return new Promise((resolve, reject) => {
     const ch = '----klaviatura' + Date.now();
     const qism = (nom, qiymat) => `--${ch}\r\nContent-Disposition: form-data; name="${nom}"\r\n\r\n${qiymat}\r\n`;
     const bosh = Buffer.from(
       qism('chat_id', chatId) + qism('caption', caption) + (usul === 'sendVideo' ? qism('supports_streaming', 'true') : '') +
+      (ovozsiz ? qism('disable_notification', 'true') : '') +
       `--${ch}\r\nContent-Disposition: form-data; name="${maydon}"; filename="${faylNomi}"\r\n` +
       `Content-Type: ${tur}\r\n\r\n`, 'utf8');
     const oxir = Buffer.from(`\r\n--${ch}--\r\n`, 'utf8');
