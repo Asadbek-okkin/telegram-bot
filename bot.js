@@ -371,6 +371,7 @@ async function pollLoop() {
   require('./klaviatura').start(CHAT_ID); // ⌨️ klaviatura yangi versiyasini obunachilarga yuboradi
   require('./klaviatura-xizmat').start(CHAT_ID); // ⌨️ 4 kunlik reja: yangi so'zlar va fikrlar hisoboti
   require('./bilim').start(CHAT_ID, { yangila: handleSelfUpdate }); // 📚 kunlik o'rganish + hisobot, 🛠 funksiya navbati
+  require('./zaxira').start(CHAT_ID); // 🛟 har kecha 03:00 da data/*.json zaxirasi egasiga
   let offset = getOffset();
   // eslint-disable-next-line no-constant-condition
   while (true) {
