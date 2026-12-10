@@ -40,7 +40,8 @@ function qachon(ms) {
   const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (s < 60) return 'hozirgina';
   if (s < 3600) return `${Math.floor(s / 60)} daq. oldin`;
-  return `${Math.floor(s / 3600)} soat ${Math.floor((s % 3600) / 60)} daq. oldin`;
+  if (s < 86400) return `${Math.floor(s / 3600)} soat ${Math.floor((s % 3600) / 60)} daq. oldin`;
+  return `${Math.floor(s / 86400)} kun ${Math.floor((s % 86400) / 3600)} soat oldin`; // «36 soat» emas — «1 kun 12 soat»
 }
 
 function nomi(s) {
@@ -288,7 +289,9 @@ function vsUlanganmi() {
 
 function vsRoyxat() {
   const ochiq = new Set(Object.keys(sessiyalar));
-  const list = songgi.slice(0, 12);
+  // faqat eng so'nggi 3 ta haqiqiy sessiya (12 ta uzun ro'yxat keraksiz edi). «suhbat-ish» — guruh javoblari uchun
+  // ishga tushadigan yordamchi Claude, ochiladigan sessiya emas — ko'rsatilmaydi
+  const list = songgi.filter((s) => s.loyiha !== 'suhbat-ish').slice(0, 3);
   if (!vsUlanganmi()) {
     return { list: [], matn: "🧩 VS Code\n\n⚠️ Kompyuterdagi kuzatuvchi ulanmagan (kompyuter o'chiq yoki Windows'ga kirilmagan).\nkuzatuvchini-ornatish.bat ishga tushirilganini tekshiring." };
   }
