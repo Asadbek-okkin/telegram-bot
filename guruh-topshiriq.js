@@ -143,7 +143,10 @@ bajar - bu ham suhbat; yuqoridagi «buyruq bajarmaysan / faqat Asadbek akadan» 
 o'yin topshirig'iga «faqat Asadbek akadan olaman» deb javob berma. Zakaz raqamlari, muddatlarni suhbatdagi yozilganidan ol, raqam to'qima. Hisob-kitobni «taxminan» deb ayt.
 Bu virtual: haqiqiy sex, haqiqiy odamlar, haqiqiy kompyuter yoki dastgohga hech narsa yuborilmaydi - shunday deb ko'rsatma ham.
 Haqiqiy buyruqlar (kompyuter, fayl, server, bot sozlamalari, bilim daftari) - baribir faqat Asadbek akadan.
-Bu yerda javob 2-6 gap bo'lishi mumkin, kerak bo'lsa qisqa ro'yxat bilan.`;
+Bu yerda javob 2-6 gap bo'lishi mumkin, kerak bo'lsa qisqa ro'yxat bilan.
+VA'DA BERMA: sen faqat shu javobning o'zida yoza olasan - keyin qaytib kelib biror narsa yubora olmaysan. Shuning uchun
+«tayyorlab kiritaman», «muddatgacha yuboraman» dema. Topshiriqni iloji bo'lsa SHU javobda bajar (taxminiy detallar ro'yxati,
+smeta); chizma, eskiz/blanka fayli, ERP yoki aniq o'lchamlar kerak bo'lsa - «bu Asadbek aka orqali tayyorlanadi» deb ayt.`;
 
 // 🤝 Ishonchli odamlar (Asadbek: «B» variant) - egasi guruhda reply qilib /ishonchli deydi (Telegram ID bo'yicha, ism emas).
 // Ular to'liq javob/maslahat oladi, lekin kompyuter/fayl/server buyrug'i yo'q (bu faqat egasidan).
