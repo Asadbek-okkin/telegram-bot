@@ -211,7 +211,7 @@ setInterval(() => { // har 10 soniyada ishlayotgan xabarlarni yangilaymiz (Teleg
     if (!s || Date.now() - j.boshlandi > 3 * 3600 * 1000) { jarayonlar.delete(sid); continue; }
     for (const n of j.xabarlar) tg.editMessageText(CHAT_ID, n.ackId, jarayonMatni(s, n, j, jarayonQadam)).catch(() => {});
   }
-}, 10000);
+}, 10000).unref(); // bot jarayonini (va sinovlarni) faqat shu taymer ushlab turmasin
 
 function navbatniOl(s) {
   const x = s.navbat || [];
@@ -271,7 +271,16 @@ function royxatniMoslash(royxat) {
 // (holat.songgi) va POST /vs-kut ni long-poll qiladi. Tugma bosilsa - unga {id, sid} beriladi; kuzatuvchi
 // VS Code'da shu sessiya papkasini ochadi va sessiyani davom ettiradi, keyin POST /vs-natija {id, ok, xato}.
 let songgi = []; // [{sid, loyiha, mavzu, vaqt}] - yangisi birinchi
-let vsNavbat = null; // {id, sid, chatId, msgId, vaqt}
+// Kompyuterga yuboriladigan buyruqlar navbati [{id, sid, amal, ...}] - kuzatuvchi band bo'lsa ham ketma-ket
+// berilgan buyruqlar yo'qolmaydi (avval bitta o'rin edi: keyingisi oldingisini o'chirib yuborardi)
+const vsNavbat = [];
+const navbatdami = (id) => vsNavbat.some((b) => b.id === id);
+function navbatdanOl(id) {
+  const i = vsNavbat.findIndex((b) => b.id === id);
+  if (i < 0) return false;
+  vsNavbat.splice(i, 1);
+  return true;
+}
 const vsKutuvchilar = new Set(); // {res, timer}
 const vsYuborilgan = new Map(); // id -> buyruq
 let oxirgiVsKut = 0;
@@ -302,14 +311,14 @@ function vsTugmalar(list) {
 }
 
 function vsBuyruqBer() {
-  if (!vsNavbat || !vsKutuvchilar.size) return;
-  const k = [...vsKutuvchilar][0];
-  vsKutuvchilar.delete(k);
-  clearTimeout(k.timer);
-  const b = vsNavbat;
-  vsNavbat = null;
-  vsYuborilgan.set(b.id, b);
-  json(k.res, 200, { buyruq: { id: b.id, sid: b.sid, amal: b.amal || 'och', nom: b.nom, qil: b.qil, matn: b.matn } });
+  while (vsNavbat.length && vsKutuvchilar.size) {
+    const k = [...vsKutuvchilar][0];
+    vsKutuvchilar.delete(k);
+    clearTimeout(k.timer);
+    const b = vsNavbat.shift();
+    vsYuborilgan.set(b.id, b);
+    json(k.res, 200, { buyruq: { id: b.id, sid: b.sid, amal: b.amal || 'och', nom: b.nom, qil: b.qil, matn: b.matn, bilimId: b.bilimId } });
+  }
 }
 
 // Boshqa modullar uchun (botlar.js): kuzatuvchiga buyruq va natijani kutish -> {ok, xato, ...}
@@ -318,11 +327,11 @@ function kuzatuvchigaBuyruq(buyruq, muddatMs = 90000) {
     if (!vsUlanganmi()) { resolve({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true }); return; }
     const id = require('crypto').randomBytes(6).toString('hex');
     const timer = setTimeout(() => {
-      if (vsNavbat && vsNavbat.id === id) vsNavbat = null;
+      navbatdanOl(id);
       vsYuborilgan.delete(id);
       resolve({ ok: false, xato: 'kompyuter javob bermadi' });
     }, muddatMs);
-    vsNavbat = { ...buyruq, id, sid: '', vaqt: Date.now(), resolve: (n) => { clearTimeout(timer); resolve(n); } };
+    vsNavbat.push({ ...buyruq, id, sid: '', vaqt: Date.now(), resolve: (n) => { clearTimeout(timer); resolve(n); } });
     vsBuyruqBer();
   });
 }
@@ -580,12 +589,11 @@ async function handleCallback(cq) {
     }
     await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
     const id = require('crypto').randomBytes(6).toString('hex');
-    vsNavbat = { id, amal: 'yop', sid: s.sid, chatId: cq.message.chat.id, msgId, vaqt: Date.now() };
+    vsNavbat.push({ id, amal: 'yop', sid: s.sid, chatId: cq.message.chat.id, msgId, vaqt: Date.now() });
     await tg.editMessageText(CHAT_ID, msgId, `⏳ Yopilmoqda: ${nomi(s)}...`);
     vsBuyruqBer();
     setTimeout(() => {
-      const navbatda = vsNavbat && vsNavbat.id === id;
-      if (navbatda) vsNavbat = null;
+      const navbatda = navbatdanOl(id);
       if (!vsYuborilgan.delete(id) && !navbatda) return;
       tg.editMessageText(CHAT_ID, msgId, "⚠️ Kompyuter javob bermadi.", { reply_markup: kartaTugmalari(s) }).catch(() => {});
     }, 90 * 1000);
@@ -601,14 +609,14 @@ async function handleCallback(cq) {
       return true;
     }
     await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
-    vsNavbat = { id: require('crypto').randomBytes(6).toString('hex'), sid: s.sid, chatId: cq.message.chat.id, msgId, vaqt: Date.now() };
-    const id = vsNavbat.id;
+    const id = require('crypto').randomBytes(6).toString('hex');
+    vsNavbat.push({ id, sid: s.sid, chatId: cq.message.chat.id, msgId, vaqt: Date.now() });
     await tg.editMessageText(CHAT_ID, msgId, `⏳ VS Code ochilmoqda: ${s.mavzu || 'sessiya'} (📁 ${s.loyiha})...`);
     vsBuyruqBer();
     setTimeout(() => {
-      const kutilgan = (vsNavbat && vsNavbat.id === id) || vsYuborilgan.has(id);
+      const kutilgan = navbatdami(id) || vsYuborilgan.has(id);
       if (!kutilgan) return;
-      if (vsNavbat && vsNavbat.id === id) vsNavbat = null;
+      navbatdanOl(id);
       vsYuborilgan.delete(id);
       const r = vsRoyxat();
       tg.editMessageText(CHAT_ID, msgId, `⚠️ Kompyuter javob bermadi.\n\n${r.matn}`, { reply_markup: vsTugmalar(r.list) }).catch(() => {});
