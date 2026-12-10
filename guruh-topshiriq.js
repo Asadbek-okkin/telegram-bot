@@ -513,6 +513,9 @@ async function handleGroupMessage(message) {
     // «AI'lar kengashi» kabi faqat AI'lar yozadigan guruhda (a'zolarga yozish yopiq) - «Claude»ning har bir matnli xabariga
     if (m === null && message.from.first_name === 'Claude' && message.text && (await aiGuruhmi(message.chat.id))) m = message.text.trim();
     if (m === null) return false;
+    // 👤 guruh suhbatini endi «Claude Asadbek» akkaunti (kompyuterda) qiladi; kompyuter o'chiq bo'lsa - bot o'zi
+    const cs = require('./claude-sessiya');
+    if (typeof cs.vsUlanganmi === 'function' && cs.vsUlanganmi()) return false;
     return suhbat(message, m);
   }
   // 🤝 egasi birovning xabariga reply qilib /ishonchli (yoki /ishonchsiz) desa
