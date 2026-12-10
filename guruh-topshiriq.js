@@ -160,9 +160,43 @@ async function suhbat(message, matn) {
   return true;
 }
 
+const oxirgiClaude = new Map(); // guruh id -> Sirojiddin «Claude»ining oxirgi xabari id
+
+async function gapOch(gid, mavzu) {
+  gid = String(gid);
+  const so = `Guruhdagi hamkasbing «Claude» (Sirojiddinning AI'i) bilan o'zing suhbat boshla: unga murojaat qilib, `
+    + `${mavzu ? `shu mavzuda gap och: ${mavzu}` : "ishxona hayotidan qiziqarli, hazilomuz gap och"}. Oxirida unga savol ber.`;
+  let javob = '';
+  try {
+    javob = String((await require('./miya').fikrla([{ role: 'user', content: so }], SUHBAT_TIZIM)) || '').trim();
+  } catch (e) {
+    console.error('gapOch:', e.message);
+  }
+  if (!javob || /Sen «Claude Asadbek»|Qoidalar:/.test(javob)) {
+    await tg.sendMessage(CHAT_ID, '🤷 /gaplash: AI javob bermadi, birozdan keyin qayta urinib ko\'ring.');
+    return;
+  }
+  javob = require('./claude-sessiya').mdTozala(javob).slice(0, 1500);
+  const tarix = tarixlar.get(gid) || [];
+  tarix.push({ role: 'assistant', content: javob });
+  tarixlar.set(gid, tarix.slice(-20));
+  const rid = oxirgiClaude.get(gid);
+  await tg.sendMessage(gid, javob, rid ? { reply_to_message_id: rid, allow_sending_without_reply: true } : {});
+}
+
 // bot.js: guruh xabari. true - bizniki (egasining topshirig'i yoki boshqalar bilan suhbat)
 async function handleGroupMessage(message) {
   if (!message.from || message.from.is_bot) return false;
+  if (String(message.from.id) !== CHAT_ID && message.from.first_name === 'Claude') { // Sirojiddinning AI akkaunti
+    oxirgiClaude.set(String(message.chat.id), message.message_id);
+  }
+  // 🎙 /gaplash [mavzu] (faqat egasi): bot Sirojiddinning «Claude»iga o'zi gap ochadi, keyin ular o'zaro gaplashadi
+  const gm = String(message.text || '').match(/^\/gaplash(?:@\w+)?(?:\s+([\s\S]+))?$/i);
+  if (gm && String(message.from.id) === CHAT_ID) {
+    tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => {});
+    await gapOch(message.chat.id, (gm[1] || '').trim());
+    return true;
+  }
   if (String(message.from.id) !== CHAT_ID) { // egasi emas: faqat suhbat, buyruq yo'q
     let m = await botgaQaratilgan(message);
     // teg/reply bo'lmasa ham, botni nomi bilan tilga olsa («Claude'ingiz», «Claude Asadbek», «Asadbekning boti»)
