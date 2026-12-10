@@ -14,6 +14,9 @@ const tgStub = {
 };
 const p = require.resolve(path.join(__dirname, '..', 'telegram-api.js'));
 require.cache[p] = { id: p, filename: p, loaded: true, exports: tgStub };
+const buyruqlar = [];
+const cs = require.resolve(path.join(__dirname, '..', 'claude-sessiya.js'));
+require.cache[cs] = { id: cs, filename: cs, loaded: true, exports: { kuzatuvchigaBuyruq: async (b) => { buyruqlar.push(b); return { ok: true }; } } };
 const tp = require('../topshiriq');
 
 const EGA = '313364362';
@@ -91,6 +94,28 @@ test('muddat o\'tsa - guruhda teg bilan eslatma va egasiga xabar, faqat bir mart
   const n = yuborilgan.length;
   await tp.vaqtTekshir(T('2026-12-10T10:05:00Z'));
   assert.strictEqual(yuborilgan.length, n);
+});
+
+test('📞 muddat o\'tsa xodimga akkaunt orqali qo\'ng\'iroq buyrug\'i ham ketadi (bir marta)', async () => {
+  yangi();
+  buyruqlar.length = 0;
+  await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
+  await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
+  await tp.vaqtTekshir(T('2026-12-10T10:05:00Z'));
+  const q = buyruqlar.filter((b) => b.amal === 'qongiroq');
+  assert.strictEqual(q.length, 1);
+  assert.strictEqual(String(q[0].kimga), '42');
+  assert.match(q[0].matn, /stol oyoqlarini kes/);
+});
+
+test('📞 /qongiroq matn - egasiga sinov qo\'ng\'irog\'i', async () => {
+  buyruqlar.length = 0;
+  yuborilgan.length = 0;
+  assert.strictEqual(await tp.handleText(EGA, '/qongiroq soat 5 da yig\'ilish bor'), true);
+  assert.strictEqual(buyruqlar[0].amal, 'qongiroq');
+  assert.strictEqual(String(buyruqlar[0].kimga), EGA);
+  assert.match(buyruqlar[0].matn, /yig'ilish/);
+  assert.ok(yuborilgan.some((x) => x[1] === EGA && /📞/.test(x[2])));
 });
 
 test('/topshiriqlar egasiga ochiq topshiriqlar ro\'yxatini beradi', async () => {

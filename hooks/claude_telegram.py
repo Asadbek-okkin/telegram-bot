@@ -1056,6 +1056,26 @@ FUNKSIYA_KORSATMA = (
 _funksiya_qulf = None
 
 
+AKKAUNT_NAVBAT = r"C:\ProgramData\KompyuterAgent\akkaunt-navbat"
+
+
+def qongiroq_navbatga(kimga, matn):
+    """📞 akkaunt.py (claude-akkaunt) navbatiga qo'ng'iroq buyrug'i. Akkaunt ishlamayotgan bo'lsa - xato qaytadi."""
+    import time as _t
+    if not kimga or not matn.strip():
+        return {"ok": False, "xato": "kimga/matn bo'sh"}
+    try:
+        h = json.load(open(r"C:\ProgramData\KompyuterAgent\akkaunt-holat.json", encoding="utf-8"))
+        if _t.time() - _t.mktime(_t.strptime(h["vaqt"][:19], "%Y-%m-%dT%H:%M:%S")) > 180:
+            return {"ok": False, "xato": "akkaunt ishlamayapti"}
+    except Exception:
+        return {"ok": False, "xato": "akkaunt ishlamayapti"}
+    os.makedirs(AKKAUNT_NAVBAT, exist_ok=True)
+    with open(os.path.join(AKKAUNT_NAVBAT, f"bot-{int(_t.time() * 1000)}.json"), "w", encoding="utf-8") as f:
+        json.dump({"amal": "qongiroq", "kimga": kimga, "matn": matn[:600], "muddat": 50}, f, ensure_ascii=False)
+    return {"ok": True}
+
+
 def _git(*args, timeout=180):
     import subprocess
     # pythonw ostida parol so'rovi oynasi chiqib, ish osilib qolmasin
@@ -1250,6 +1270,8 @@ def vs_tsikl():
                 r = kompyuter_bot_amal(str(b.get("nom", "")), str(b.get("qil", "")))
             elif amal == "xulosa":  # 🌅 ertalabki xulosa: kameralar, ofis kompyuterlari, CNC
                 r = ertalabki_xulosa()
+            elif amal == "qongiroq":  # 📞 «Claude Asadbek» akkaunti qo'ng'iroq qilib, matnni ovoz bilan o'qiydi
+                r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
             elif amal == "qayta_yukla":  # 🔁 kompyuterni qayta yuklash (Windows'ga kirgan foydalanuvchi nomidan)

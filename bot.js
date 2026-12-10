@@ -100,6 +100,7 @@ function buyruqlarniOrnat() {
     { command: 'yordam', description: '❓ Bot nimalar qila oladi' },
     { command: 'xulosa', description: '🌅 Ertalabki xulosa (hozir)' },
     { command: 'topshiriqlar', description: '⏰ Xodimlarga berilgan ochiq topshiriqlar' },
+    { command: 'qongiroq', description: "📞 Akkaunt sizga qo'ng'iroq qilib matnni o'qiydi" },
     { command: 'limit', description: '📊 Claude limiti' },
     { command: 'miya', description: '🧠 AI yordamchi holati' },
     { command: 'jamoa', description: '🤝 Botlar jamoasi' },

@@ -125,6 +125,8 @@ async function vaqtTekshir(now = Date.now()) {
     ozgardi = true;
     await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true });
     await tg.sendMessage(CHAT_ID, `⚠️ ${nomi(k.kim)} hali bajarmadi (${k.guruh}, muddat ${vaqtMatn(k.muddat)}):\n${k.matn}`);
+    // 📞 «Claude Asadbek» akkaunti xodimga qo'ng'iroq qilib eslatadi (kompyuter o'chiq bo'lsa - jim o'tadi)
+    qongiroq(k.kim.id || k.kim.username, `${k.kim.ism || ''}, assalomu alaykum. Asadbek aka bergan topshiriq muddati keldi: ${k.matn}. Bajargan bo'lsangiz, guruhda bajarildi tugmasini bosing.`);
   }
   // 7 kundan eski yopilganlarni tozalaymiz
   const oldin = royxat.length;
@@ -134,8 +136,23 @@ async function vaqtTekshir(now = Date.now()) {
 
 const ochiqlar = () => royxat.filter((k) => k.holat === 'ochiq');
 
+// 📞 kompyuterdagi akkauntga qo'ng'iroq buyrug'i (kuzatuvchi orqali)
+function qongiroq(kimga, matn) {
+  if (!kimga) return Promise.resolve({ ok: false });
+  return require('./claude-sessiya').kuzatuvchigaBuyruq({ amal: 'qongiroq', kimga, matn }, 30000).catch(() => ({ ok: false }));
+}
+
 async function handleText(chatId, text) {
-  if (String(chatId) !== CHAT_ID || !/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
+  if (String(chatId) !== CHAT_ID) return false;
+  const qb = String(text).trim().match(/^\/qongiroq(?:@\w+)?(?:\s+([\s\S]+))?$/i);
+  if (qb) {
+    const matn = (qb[1] || "Bu Claude Asadbekning sinov qo'ng'irog'i.").trim();
+    await tg.sendMessage(CHAT_ID, `📞 Akkaunt sizga qo'ng'iroq qiladi va o'qib beradi: «${matn.slice(0, 200)}»`);
+    const r = await qongiroq(Number(CHAT_ID), matn);
+    if (!r || !r.ok) await tg.sendMessage(CHAT_ID, `⚠️ Qo'ng'iroq bo'lmadi: ${(r && r.xato) || 'kompyuter bilan aloqa yo\'q'}`);
+    return true;
+  }
+  if (!/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
   const o = ochiqlar();
   const q = o.map((k, i) => `${i + 1}. ${nomi(k.kim)} — ${k.matn.slice(0, 200)}\n   👥 ${k.guruh} · ⏰ ${vaqtMatn(k.muddat)}${k.eslatildi ? ' ⚠️ muddati o\'tgan' : ''}`);
   await tg.sendMessage(CHAT_ID, `${o.length ? `📋 Ochiq topshiriqlar (${o.length}):\n\n${q.join('\n').slice(0, 3500)}` : "📋 Ochiq topshiriq yo'q."}\n\n${YORDAM}`);
