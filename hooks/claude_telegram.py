@@ -1350,6 +1350,38 @@ def vs_tsikl():
             pass
 
 
+def xotira_holati():
+    """🧠 Operativ xotira: {jami, bosh} GB; 90% dan ko'p band bo'lsa - eng ko'p olayotgan dasturlar ham."""
+    class MS(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+    m = MS()
+    m.dwLength = ctypes.sizeof(MS)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+        return None
+    x = {"jami": round(m.ullTotalPhys / 2**30, 2), "bosh": round(m.ullAvailPhys / 2**30, 2)}
+    if m.dwMemoryLoad >= 90:
+        try:  # tasklist: "nom","pid","sessiya","#","12 345 K" - dastur nomi bo'yicha yig'amiz
+            import csv
+            import io
+            import subprocess
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, timeout=20,
+                                 creationflags=0x08000000).stdout.decode("cp866", "ignore")
+            jam = {}
+            for q in csv.reader(io.StringIO(out)):
+                if len(q) >= 5:
+                    kb = int(re.sub(r"\D", "", q[4]) or 0)
+                    n = q[0].rsplit(".", 1)[0]
+                    jam[n] = jam.get(n, 0) + kb // 1024
+            x["eng"] = sorted(jam.items(), key=lambda t: -t[1])[:5]
+        except Exception:
+            pass
+    return x
+
+
 def rejim_kuzat():
     """Doimiy fon jarayoni (pythonw, Windows'ga kirganda avtomatik - HKCU Run "ClaudeTelegramKuzat").
     Har 30 s Claude Code'ning ochiq sessiyalar ro'yxatini (va so'nggi sessiyalarni - "🧩 VS Code" uchun)
@@ -1372,6 +1404,10 @@ def rejim_kuzat():
             pass
         try:
             data["botlar"] = kompyuter_botlar_holati()
+        except Exception:
+            pass
+        try:
+            data["xotira"] = xotira_holati()
         except Exception:
             pass
         limit_yangila()  # har 10 daqiqada hooks/claude_limit.py (siz ruxsat bergan skript) limit.json ni yangilaydi

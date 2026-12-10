@@ -408,6 +408,7 @@ async function vsNatija(n) {
 
 function holatKeldi(b) {
   if (b.botlar) require('./botlar').kompyuterdanKeldi(b.botlar);
+  if (b.xotira) require('./xotira').keldi(b.xotira); // 🧠 kompyuter RAM to'lsa ogohlantirish
   if (b.claude_limit) require('./claude-limit').keldi(b.claude_limit); // 📊 Claude haftalik/5 soatlik limit // 🛡 Botlar: kompyuterdagi botlar holati
   if (Array.isArray(b.songgi)) {
     songgi = b.songgi
