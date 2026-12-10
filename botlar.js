@@ -366,15 +366,18 @@ async function guruhRasminiQoy() {
   }
 }
 
-let oxirgiErtalab = '';
+// oxirgi yuborilgan kun diskda — 09:00–09:10 orasida bot qayta ishga tushsa ikkinchi marta yubormaydi
+const ERTALAB_FAYL = path.join(__dirname, 'data', 'botlar-ertalab.txt');
 async function ertalabkiHisobot() {
   if (!guruhId) return;
   const t = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hour12: false });
   const kun = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tashkent' });
-  if (t < '09:00' || t > '09:10' || oxirgiErtalab === kun) return;
-  oxirgiErtalab = kun;
-  await tg.sendMessage(guruhId, `☀️ Xayrli tong, jamoa! 👋\n\n${await guruhHolati()}`);
-  await tg.sendMessage(guruhId, require('./claude-limit').matn());
+  let oxirgi = '';
+  try { oxirgi = fs.readFileSync(ERTALAB_FAYL, 'utf8').trim(); } catch {}
+  if (t < '09:00' || t > '09:10' || oxirgi === kun) return;
+  try { fs.writeFileSync(ERTALAB_FAYL, kun); } catch {}
+  // bitta xabar: salom + botlar holati + Claude limiti (avval 2 ta alohida xabar edi)
+  await tg.sendMessage(guruhId, `☀️ Xayrli tong, jamoa! 👋\n\n${await guruhHolati()}\n\n${require('./claude-limit').matn()}`.slice(0, 4000));
 }
 
 function start(chatId, buyruqFn) {

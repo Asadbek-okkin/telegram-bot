@@ -114,7 +114,51 @@ async function handleGroupMessage(message, now = Date.now()) {
   return true;
 }
 
+// Guruhdagi topshiriq xabari matni (holatga qarab)
+function guruhMatni(k) {
+  return `📌 Topshiriq — ${teg(k.kim)}\n${esc(k.matn)}\n⏰ Muddat: ${vaqtMatn(k.muddat)}`;
+}
+const OK_TUGMA = (k) => ({ inline_keyboard: [[{ text: '✅ Bajarildi', callback_data: `tp:ok:${k.id}` }]] });
+
+// 📋 Egasi uchun ochiq topshiriqlar ro'yxati + har biriga ❌ / ⏰ +1 soat / 📅 ertaga
+function royxatXabari() {
+  const o = ochiqlar();
+  const q = o.map((k, i) => `${i + 1}. ${nomi(k.kim)} — ${k.matn.slice(0, 200)}\n   👥 ${k.guruh} · ⏰ ${vaqtMatn(k.muddat)}${k.eslatildi ? ' ⚠️ muddati o\'tgan' : ''}`);
+  const matn = `${o.length ? `📋 Ochiq topshiriqlar (${o.length}):\n\n${q.join('\n').slice(0, 3000)}` : "📋 Ochiq topshiriq yo'q."}\n\n${YORDAM}`;
+  const tugma = o.slice(0, 20).map((k, i) => [
+    { text: `❌ ${i + 1}`, callback_data: `tp:x:${k.id}` },
+    { text: `⏰ ${i + 1} +1 soat`, callback_data: `tp:s:${k.id}` },
+    { text: `📅 ${i + 1} ertaga`, callback_data: `tp:e:${k.id}` },
+  ]);
+  return { matn, tugma: { inline_keyboard: tugma } };
+}
+
+async function boshqarish(cq, amal, id) {
+  if (String((cq.from || {}).id) !== CHAT_ID) { await tg.answerCallbackQuery(cq.id, { text: 'Bu tugma faqat Asadbek aka uchun.', show_alert: true }); return true; }
+  const k = royxat.find((x) => x.id === id && x.holat === 'ochiq');
+  if (!k) { await tg.answerCallbackQuery(cq.id, { text: 'Bu topshiriq allaqachon yopilgan.' }); return true; }
+  const now = Date.now();
+  if (amal === 'x') {
+    k.holat = 'bekor';
+    k.bajarildi = now;
+    await tg.editMessageText(k.gid, k.msgId, `📌 Topshiriq — ${teg(k.kim)}\n${esc(k.matn)}\n❌ Bekor qilindi (${vaqtMatn(now)})`, { parse_mode: 'HTML' });
+  } else {
+    if (amal === 's') k.muddat = Math.max(now, k.muddat) + SOAT;
+    else { const t = new Date(k.muddat + TOSHKENT); k.muddat = kunSoat(now, 1, t.getUTCHours(), t.getUTCMinutes()); }
+    delete k.eslatildi;
+    delete k.qongiroqQilindi;
+    await tg.editMessageText(k.gid, k.msgId, guruhMatni(k), { parse_mode: 'HTML', reply_markup: OK_TUGMA(k) });
+  }
+  saqla();
+  await tg.answerCallbackQuery(cq.id, { text: amal === 'x' ? '❌ Bekor qilindi' : `⏰ Yangi muddat: ${vaqtMatn(k.muddat)}` });
+  const { matn, tugma } = royxatXabari();
+  if (cq.message) await tg.editMessageText(cq.message.chat.id, cq.message.message_id, matn, { reply_markup: tugma });
+  return true;
+}
+
 async function handleCallback(cq) {
+  const b = String(cq.data || '').match(/^tp:(x|s|e):(\w+)$/);
+  if (b) return boshqarish(cq, b[1], b[2]);
   const d = String(cq.data || '').match(/^tp:ok:(\w+)$/);
   if (!d) return false;
   const k = royxat.find((x) => x.id === d[1]);
@@ -186,9 +230,8 @@ async function handleText(chatId, text) {
     return true;
   }
   if (!/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
-  const o = ochiqlar();
-  const q = o.map((k, i) => `${i + 1}. ${nomi(k.kim)} — ${k.matn.slice(0, 200)}\n   👥 ${k.guruh} · ⏰ ${vaqtMatn(k.muddat)}${k.eslatildi ? ' ⚠️ muddati o\'tgan' : ''}`);
-  await tg.sendMessage(CHAT_ID, `${o.length ? `📋 Ochiq topshiriqlar (${o.length}):\n\n${q.join('\n').slice(0, 3500)}` : "📋 Ochiq topshiriq yo'q."}\n\n${YORDAM}`);
+  const { matn, tugma } = royxatXabari();
+  await tg.sendMessage(CHAT_ID, matn, { reply_markup: tugma });
   return true;
 }
 

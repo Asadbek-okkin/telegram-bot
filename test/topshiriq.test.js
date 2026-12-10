@@ -169,3 +169,51 @@ test('/topshiriqlar egasiga ochiq topshiriqlar ro\'yxatini beradi', async () => 
   assert.match(yuborilgan[0][2], /kromkani tekshir/);
   assert.match(yuborilgan[0][2], /Ish guruhi/);
 });
+
+const tpOchiq = () => tp.ochiqlar()[0];
+const egaBosdi = (data) => tp.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 1, chat: { id: Number(EGA) } } });
+
+test('/topshiriqlar ro\'yxatida har topshiriqqa ❌ bekor, ⏰ +1 soat, 📅 ertaga tugmalari bor', async () => {
+  yangi();
+  await tp.handleGroupMessage(buyruq('/topshiriq @sardor_k kromkani tekshir 16:00'), T('2026-12-10T05:00:00Z'));
+  yuborilgan.length = 0;
+  await tp.handleText(EGA, '/topshiriqlar');
+  const t = JSON.stringify(yuborilgan[0][3]);
+  const id = tpOchiq().id;
+  assert.match(t, new RegExp(`tp:x:${id}`));
+  assert.match(t, new RegExp(`tp:s:${id}`));
+  assert.match(t, new RegExp(`tp:e:${id}`));
+});
+
+test('❌ bekor qilinsa topshiriq yopiladi va guruhdagi xabar yangilanadi', async () => {
+  yangi();
+  await tp.handleGroupMessage(buyruq('/topshiriq @sardor_k kromkani tekshir 16:00'), T('2026-12-10T05:00:00Z'));
+  const id = tpOchiq().id;
+  yuborilgan.length = 0;
+  assert.strictEqual(await egaBosdi(`tp:x:${id}`), true);
+  assert.strictEqual(tp.ochiqlar().length, 0);
+  assert.ok(yuborilgan.some((x) => x[0] === 'edit' && x[1] === String(guruh.id) && /Bekor qilindi/.test(x[2])));
+});
+
+test('⏰ +1 soat muddatni cho\'zadi va eslatma qayta ishlaydi; xodim bu tugmani bosa olmaydi', async () => {
+  yangi();
+  await tp.handleGroupMessage(buyruq('/topshiriq @sardor_k kromkani tekshir 16:00'), T('2026-12-10T05:00:00Z'));
+  const k = tpOchiq();
+  await tp.vaqtTekshir(T('2026-12-10T11:00:30Z')); // eslatildi
+  const eski = k.muddat;
+  await tp.handleCallback({ id: 'q', data: `tp:s:${k.id}`, from: { id: 42, username: 'sardor_k' }, message: { message_id: 1, chat: { id: 42 } } });
+  assert.strictEqual(tpOchiq().muddat, eski); // xodim cho'za olmaydi
+  await egaBosdi(`tp:s:${k.id}`);
+  assert.ok(tpOchiq().muddat >= Date.now() + 59 * 60e3);
+  assert.ok(!tpOchiq().eslatildi);
+});
+
+test('📅 ertaga — muddat ertangi kunning shu soatiga o\'tadi', async () => {
+  yangi();
+  await tp.handleGroupMessage(buyruq('/topshiriq @sardor_k kromkani tekshir 16:00'), T('2026-12-10T05:00:00Z'));
+  const k = tpOchiq();
+  await egaBosdi(`tp:e:${k.id}`);
+  const t = new Date(tpOchiq().muddat + 5 * 3600e3);
+  assert.strictEqual(t.getUTCHours(), 16);
+  assert.ok(tpOchiq().muddat > Date.now());
+});
