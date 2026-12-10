@@ -131,6 +131,21 @@ test('🎙 egasi guruhda /ovoz matn yozsa - akkaunt shu guruhga ovozli xabar yub
   assert.strictEqual(await tp.handleGroupMessage({ ...buyruq('/ovoz salom'), from: ishchi }), false);
 });
 
+test('💬 topshiriq berilganda va muddati o\'tganda xodimga shaxsiy xabar ham boradi', async () => {
+  yangi();
+  buyruqlar.length = 0;
+  await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
+  let x = buyruqlar.filter((b) => b.amal === 'xabar');
+  assert.strictEqual(x.length, 1);
+  assert.strictEqual(String(x[0].kimga), '42');
+  assert.match(x[0].matn, /stol oyoqlarini kes/);
+  assert.match(x[0].matn, /15:00/);
+  await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
+  x = buyruqlar.filter((b) => b.amal === 'xabar');
+  assert.strictEqual(x.length, 2);
+  assert.match(x[1].matn, /muddat/i);
+});
+
 test('📞 /qongiroq matn - egasiga sinov qo\'ng\'irog\'i', async () => {
   buyruqlar.length = 0;
   yuborilgan.length = 0;

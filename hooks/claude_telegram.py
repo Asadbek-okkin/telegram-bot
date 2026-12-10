@@ -1072,7 +1072,7 @@ def qongiroq_navbatga(kimga, matn, tur="qongiroq"):
         return {"ok": False, "xato": "akkaunt ishlamayapti"}
     os.makedirs(AKKAUNT_NAVBAT, exist_ok=True)
     with open(os.path.join(AKKAUNT_NAVBAT, f"bot-{int(_t.time() * 1000)}.json"), "w", encoding="utf-8") as f:
-        json.dump({"amal": tur, "kimga": kimga, "matn": matn[:600], "muddat": 50}, f, ensure_ascii=False)
+        json.dump({"amal": tur, "kimga": kimga, "matn": matn[:3500 if tur == "xabar" else 600], "muddat": 50}, f, ensure_ascii=False)
     return {"ok": True}
 
 
@@ -1272,8 +1272,8 @@ def vs_tsikl():
                 r = ertalabki_xulosa()
             elif amal == "qongiroq":  # 📞 «Claude Asadbek» akkaunti qo'ng'iroq qilib, matnni ovoz bilan o'qiydi
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
-            elif amal == "ovozli":  # 🎙 akkaunt guruhga/odamga ovozli xabar yuboradi
-                r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur="ovozli")
+            elif amal in ("ovozli", "xabar"):  # 🎙 ovozli xabar / 💬 shaxsiy xabar - akkaunt nomidan
+                r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur=amal)
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
             elif amal == "qayta_yukla":  # 🔁 kompyuterni qayta yuklash (Windows'ga kirgan foydalanuvchi nomidan)

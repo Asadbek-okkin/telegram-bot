@@ -103,6 +103,8 @@ async function handleGroupMessage(message, now = Date.now()) {
   k.msgId = res.result.message_id;
   royxat.push(k);
   saqla();
+  // 💬 akkaunt xodimga shaxsiy xabar ham yozadi (guruhda ko'rmay qolmasin)
+  akkauntga('xabar', kim.id || kim.username, `📌 Assalomu alaykum! Asadbek aka «${k.guruh}» guruhida sizga topshiriq berdi:\n\n${k.matn}\n⏰ Muddat: ${vaqtMatn(k.muddat)}\n\nBajargach, guruhdagi «✅ Bajarildi» tugmasini bosing.`);
   return true;
 }
 
@@ -135,6 +137,7 @@ async function vaqtTekshir(now = Date.now()) {
     await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true });
     await tg.sendMessage(CHAT_ID, `⚠️ ${nomi(k.kim)} hali bajarmadi (${k.guruh}, muddat ${vaqtMatn(k.muddat)}):\n${k.matn}`);
     // 📞 «Claude Asadbek» akkaunti xodimga qo'ng'iroq qilib eslatadi (kompyuter o'chiq bo'lsa - jim o'tadi)
+    akkauntga('xabar', k.kim.id || k.kim.username, `⏰ Topshiriq muddati keldi:\n${k.matn}\n\nBajargan bo'lsangiz, «${k.guruh}» guruhidagi «✅ Bajarildi» tugmasini bosing.`);
     akkauntga('ovozli', k.gid, `${k.kim.ism || nomi(k.kim)}, topshiriq muddati keldi: ${k.matn}. Bajargan bo'lsangiz, bajarildi tugmasini bosing.`);
     qongiroq(k.kim.id || k.kim.username, `${k.kim.ism || ''}, assalomu alaykum. Asadbek aka bergan topshiriq muddati keldi: ${k.matn}. Bajargan bo'lsangiz, guruhda bajarildi tugmasini bosing.`);
   }
