@@ -948,6 +948,94 @@ def kompyuter_bot_amal(nom, qil):
     return {"ok": ok, "xato": "" if ok else "to'xtamadi"}
 
 
+# ------------------------------------------------------------------ 👥 Alohida «Guruh» sessiyasi
+# Guruhda Asadbek botni teg qilsa, server {amal: "guruh", matn} yuboradi. Topshiriq VS Code'dagi ish
+# sessiyalariga emas, shu yerdagi alohida fon Claude sessiyasiga beriladi (claude -p, har safar --resume -
+# oldingi guruh suhbatlarini eslaydi). --setting-sources project,local: foydalanuvchi CLAUDE.md va hook'lari
+# yuklanmaydi (Telegram hook'lari aylanib qolmasin, task-observer gaplari javobga aralashmasin).
+GURUH_PAPKA = os.path.join(os.path.expanduser("~"), "claude-guruh")
+GURUH_SID_FAYL = os.path.join(GURUH_PAPKA, "sessiya.txt")
+GURUH_MUDDAT_S = 20 * 60
+GURUH_KORSATMA = (
+    "Sen Asadbekning alohida «Guruh» Claude sessiyasisan. Topshiriqlar Telegram guruhidan keladi "
+    "(Boshqa Connect mebel ishxonasi: Bazis, CNC, smeta, buyurtmalar). Asadbek guruhdagi xabarga reply qilib "
+    "seni teg qiladi; javobing FAQAT Asadbekka shaxsiy chatda boradi, guruhga emas. O'zbekcha (lotin), qisqa "
+    "va aniq yoz, Markdown belgilarisiz. Video kelsa: ffmpeg bilan kadrlar ajratib Read bilan ko'r, gap bo'lsa "
+    "tovushini matnga o'gir. Kerak bo'lsa D:\\ va C:\\YandexDisk dagi fayllarni o'qishing mumkin.")
+_guruh_qulf = None
+
+
+def claude_exe():
+    """VS Code kengaytmasidagi claude.exe (eng yangi versiya), bo'lmasa PATH dagi claude."""
+    import glob
+    import shutil
+    yol = sorted(glob.glob(os.path.join(os.path.expanduser("~"), ".vscode", "extensions",
+                                        "anthropic.claude-code-*", "resources", "native-binary", "claude.exe")),
+                 key=os.path.getmtime)
+    return yol[-1] if yol else shutil.which("claude")
+
+
+def guruh_bajar(matn):
+    import subprocess
+    import threading
+    global _guruh_qulf
+    if _guruh_qulf is None:
+        _guruh_qulf = threading.Lock()
+    exe = claude_exe()
+    if not exe:
+        return {"ok": False, "xato": "kompyuterda claude.exe topilmadi"}
+    os.makedirs(GURUH_PAPKA, exist_ok=True)
+    with _guruh_qulf:  # bitta guruh sessiyasi - topshiriqlar navbat bilan
+        try:
+            sid = open(GURUH_SID_FAYL, encoding="utf-8").read().strip()
+        except OSError:
+            sid = ""
+        prompt = rasmlarni_almashtir(matn)
+        yangi = str(uuid.uuid4())
+
+        def ishga(davom):
+            sessiya = ["--resume", sid] if davom else ["--session-id", yangi]
+            return subprocess.run(
+                [exe, "-p", "--output-format", "json", "--permission-mode", "auto",
+                 "--setting-sources", "project,local", "--add-dir", "D:\\", "--append-system-prompt", GURUH_KORSATMA,
+                 *sessiya],
+                input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                cwd=GURUH_PAPKA, timeout=GURUH_MUDDAT_S, creationflags=NO_WINDOW)
+
+        try:
+            p = ishga(bool(sid))
+            if sid and p.returncode != 0:  # eski sessiya topilmadi/buzildi - yangisini boshlaymiz
+                sid = ""
+                p = ishga(False)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "xato": f"{GURUH_MUDDAT_S // 60} daqiqada tugamadi"}
+        try:
+            d = json.loads(p.stdout or "{}")
+        except ValueError:
+            d = {}
+        if not sid and d.get("session_id"):
+            with open(GURUH_SID_FAYL, "w", encoding="utf-8") as f:
+                f.write(d["session_id"])
+        javob = str(d.get("result") or "").strip()
+        if p.returncode != 0 or d.get("is_error") or not javob:
+            return {"ok": False, "xato": (javob or p.stderr or p.stdout or f"kod {p.returncode}")[-500:]}
+        return {"ok": True, "javob": javob}
+
+
+def guruh_fonda(b):
+    """Guruh topshirig'i uzoq ishlaydi (video tahlili - daqiqalar): alohida oqimda, natija /vs-natija ga."""
+    try:
+        r = guruh_bajar(str(b.get("matn", "")))
+    except Exception as e:
+        r = {"ok": False, "xato": str(e)}
+    for _ in range(5):
+        try:
+            post("/vs-natija", {"id": b.get("id"), **r}, timeout=30)
+            return
+        except Exception:
+            time.sleep(10)
+
+
 def vs_tsikl():
     """POST /vs-kut long-poll: "🧩 VS Code" tugmasidan buyruq kelsa - sessiyani ochadi."""
     kutish = 5
@@ -963,6 +1051,10 @@ def vs_tsikl():
             continue
         sid = str(b.get("sid", ""))
         amal = b.get("amal")
+        if amal == "guruh":  # 👥 alohida oqimda - boshqa buyruqlar (VS Code, botlar) kutib qolmasin
+            import threading
+            threading.Thread(target=guruh_fonda, args=(b,), daemon=True).start()
+            continue
         try:
             if amal == "bot":
                 r = kompyuter_bot_amal(str(b.get("nom", "")), str(b.get("qil", "")))
