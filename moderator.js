@@ -496,7 +496,23 @@ async function handleGroupMessage(message) {
   }
 }
 
+// ⏸ Kanal hozircha ishlatilmaydi (Asadbek, 2026-12-11): yoqilib qolgan avtopost bir marta o'chiriladi.
+// Keyin «⏰ Autoposting» orqali qayta yoqilsa - yana o'chirilmaydi (kanalTozalandi belgisi).
+function kanalAvtopostOchir(d) {
+  if (d.autopost.kanalTozalandi) return false;
+  d.autopost.kanalTozalandi = true;
+  const edi = !!d.autopost.yoniq;
+  d.autopost.yoniq = false;
+  return edi;
+}
+
 function startAutopostLoop() {
+  try {
+    const d = load();
+    const edi = kanalAvtopostOchir(d);
+    save(d);
+    if (edi) tg.sendMessage(CHAT_ID, "⏸ Kanal avtoposti o'chirildi (kanal hozircha ishlatilmayapti).").catch(() => {});
+  } catch (e) { console.error("Autopost o'chirish:", e.message); }
   setInterval(async () => {
     try {
       const d = load();
@@ -540,5 +556,6 @@ module.exports = {
   handleCallback,
   handleGroupMessage,
   startAutopostLoop,
+  kanalAvtopostOchir,
   kutyaptimi: () => !!pendingInput, // mavzu yoki autopost soati kutilyapti — matn Claude'ga ketmasin
 };
