@@ -86,7 +86,7 @@ function mainKeyboard() {
       [...claudeSessiya.KEYBOARD_ROWS[0], require('./guruh-topshiriq').TUGMA],
       ['📊 Statistika', '🔄 Botni yangilash'],
       ['🏛 Majlis', require('./bilim').TUGMA],
-      [BOSHQA_TUGMA],
+      [BOSHQA_TUGMA, require('./yordam').TUGMA],
     ],
     resize_keyboard: true,
     is_persistent: true, // kompyuterdagi Telegram'da ham tugmalar yig'ilib yo'qolib qolmasin
@@ -97,6 +97,8 @@ function mainKeyboard() {
 function buyruqlarniOrnat() {
   tg.apiCall('setMyCommands', { commands: [
     { command: 'start', description: '🏠 Tugmalarni qaytarish (asosiy menyu)' },
+    { command: 'yordam', description: '❓ Bot nimalar qila oladi' },
+    { command: 'xulosa', description: '🌅 Ertalabki xulosa (hozir)' },
     { command: 'limit', description: '📊 Claude limiti' },
     { command: 'miya', description: '🧠 AI yordamchi holati' },
     { command: 'jamoa', description: '🤝 Botlar jamoasi' },
@@ -270,6 +272,7 @@ async function handleText(text) {
   if (await claudeSessiya.handleText(CHAT_ID, text)) return;
   if (await statistika.handleText(CHAT_ID, text)) return; // 📊 Statistika (moderatorniki o'rniga)
   if (await require('./xulosa').handleText(CHAT_ID, text)) return; // 🌅 /xulosa
+  if (await require('./yordam').handleText(CHAT_ID, text)) return; // ❓ Yordam, /yordam
   if (await botlar.handleText(CHAT_ID, text)) return; // 🛡 Botlar
   if (await require('./claude-limit').handleText(CHAT_ID, text)) return; // 📊 /limit - Claude limiti
   if (await agentlar.handleText(CHAT_ID, text)) return; // 🏛 Majlis, /bot_qosh, /jamoa

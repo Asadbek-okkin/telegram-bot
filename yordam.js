@@ -1,0 +1,36 @@
+// ❓ Yordam - botning barcha imkoniyatlari bitta xabarda («❓ Yordam» tugmasi yoki /yordam)
+const tg = require('./telegram-api');
+
+const TUGMA = '❓ Yordam';
+
+const MATN = `❓ Claude Asadbek — nimalar qila olaman
+
+💻 Kompyuter — ofis kompyuteriga buyruq, skrinshot, yoqish/o'chirish
+🤖 Claude Code — kompyuterdagi Claude bilan ishlash (matn, rasm, ovozli xabar)
+🛡 Botlar — barcha botlar holati, qayta ishga tushirish
+👥 Guruhlar — guruhda meni teg qilib topshiriq bering; tanishtiruv, e'lon, «Claude» bilan gaplashish
+📊 Statistika — guruhlar faoliyati
+🏛 Majlis — botlar jamoasi bilan kengash
+📚 Bilimlar — jamoa bilim daftari: «eslab qol: …», tasdiqlash, yangi funksiya qurish
+🔄 Botni yangilash — GitHub'dagi yangi versiyani o'rnatish
+🗂 G'oyalar va kanal — g'oyalar ombori, autoposting, kalit so'zlar
+
+⏱ O'zi qiladigan ishlar:
+🌅 Har kuni 08:00 — ertalabki xulosa (kameralar, kompyuterlar, CNC, botlar). Istalgan vaqtda: /xulosa
+🛟 Har kecha 03:00 — bot ma'lumotlari zaxirasi (ovozsiz fayl)
+🆕 Yangi versiya chiqsa — xabar va «🔄 Yangilash» tugmasi
+
+🏭 AI'lar kengashida — «AI mebel» o'yinida ishlab chiqarish bo'limi rolini o'ynayman (faqat gap)
+
+🔒 Haqiqiy buyruqlarni faqat sizdan olaman.
+
+Buyruqlar: /start — tugmalarni qaytarish, /limit — Claude limiti, /miya — AI holati, /jamoa — botlar jamoasi`;
+
+async function handleText(chatId, text) {
+  const t = String(text || '').trim();
+  if (t !== TUGMA && !/^\/yordam(@\w+)?$/i.test(t)) return false;
+  await tg.sendMessage(chatId, MATN);
+  return true;
+}
+
+module.exports = { TUGMA, MATN, handleText };
