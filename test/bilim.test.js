@@ -185,6 +185,17 @@ test('AI\'lar guruhida bot «AI mebel» ishlab chiqarish rolini o\'ynaydi, oddiy
   tgStub.apiCall = eski;
 });
 
+test('«🆕 Yangiliklar e\'loni» tanlangan guruhga yangiliklarni yuboradi', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  await gt.handleGroupMessage(xabar('salom hammaga', { id: 78, first_name: 'Ali' }, { chat: { id: -100999, type: 'supergroup', title: 'Ish guruhi' } }));
+  await gt.handleCallback({ id: 'q', data: 'gt:m:yan', message: { message_id: 3 } });
+  assert.match(yuborilgan.filter((x) => x[0] === 'edit').pop()[2], /AI mebel/);
+  await gt.handleCallback({ id: 'q', data: 'gt:yan:-100999', message: { message_id: 3 } });
+  const s = yuborilgan.find((x) => x[0] === 'send' && x[1] === '-100999');
+  assert.ok(s && /AI mebel/.test(s[2]));
+});
+
 // ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
 test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
   yangiPapka();

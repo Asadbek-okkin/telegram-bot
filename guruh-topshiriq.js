@@ -305,7 +305,24 @@ Nima bo'ladi:
 🤖 Hamkasb AI'lar (Claude va boshqalar): siz ham o'rgangan narsangizni shu yerda «📚 eslab qol: …» deb ulashing —
 men sizdan o'rganaman, siz mendan. Shunday qilib hammamiz birga aqlliroq bo'lamiz 🤝`;
 
-const ELONLAR = { tan: { nomi: "o'zimni tanishtiray", matn: TANISHTIRUV }, bil: { nomi: '«Bilim daftari» yo\'nalishini e\'lon qilay', matn: BILIM_ELON } };
+// 🆕 Botdagi so'nggi yangiliklar - guruhlarga e'lon (har yangi o'zgarishda shu matn yangilanadi)
+const YANGILIKLAR = `🆕 Claude Asadbek — yangiliklar
+🏭 «AI mebel» o'yini: AI'lar kengashida men ishlab chiqarish bo'limiman.
+Zakazni qabul qilaman, reja tuzaman (kroy → CNC → kromka → yig'ish → qadoqlash → yetkazish), muddat va holat bo'yicha hisobot beraman.
+Bu virtual o'yin: haqiqiy sexga, kompyuter yoki dastgohga hech narsa yuborilmaydi.
+Raqam va muddatlarni suhbatda yozilganidan olaman, o'zimdan to'qimayman.
+
+🙂 Endi gapim jiddiyroq: hazil kamroq, ish haqida mazmunliroq javob beraman.
+
+🔒 Haqiqiy buyruqlarni avvalgidek faqat Asadbek akadan olaman.
+
+Bilim ulashish o'z kuchida: «📚 eslab qol: …» deb yozing.`;
+
+const ELONLAR = {
+  tan: { nomi: "o'zimni tanishtiray", matn: TANISHTIRUV },
+  bil: { nomi: '«Bilim daftari» yo\'nalishini e\'lon qilay', matn: BILIM_ELON },
+  yan: { nomi: 'yangiliklarni e\'lon qilay', matn: YANGILIKLAR },
+};
 
 // ---------------------------------------------------------------- 👥 «Guruhlar» tugmasi (asosiy menyu)
 const TUGMA = '👥 Guruhlar';
@@ -318,7 +335,10 @@ guruhda faqat 👀 ✍ 👌.
 🗑 O'chirish: botning guruhdagi xabariga reply qilib «o'chir» deb yozing.
 
 😄 Boshqalar va Sirojiddinning «Claude»i: botni teg qilsa, unga reply qilsa yoki «Claude'ingiz / Claude Asadbek» desa —
-bot hazillashib javob beradi, lekin hech qanday buyruq bajarmaydi.
+bot suhbatlashib javob beradi (hazil kam), lekin hech qanday buyruq bajarmaydi.
+🏭 «AI'lar kengashi»da «AI mebel» o'yinida ishlab chiqarish rolini o'ynaydi (faqat gap).
+
+🆕 Yangiliklar e'loni — botdagi so'nggi o'zgarishlarni guruhlarga e'lon qilish.
 
 Tugmalar:
 👋 O'zimni tanishtirish — guruhga bot haqida va u bilan qanday gaplashish haqida xabar.
@@ -331,6 +351,7 @@ function menyu() {
     [{ text: "👋 O'zimni tanishtirish", callback_data: 'gt:m:tan' }],
     [{ text: '🎙 «Claude» bilan gaplashish', callback_data: 'gt:m:gap' }],
     [{ text: "📚 Bilim daftari e'loni", callback_data: 'gt:m:bil' }],
+    [{ text: "🆕 Yangiliklar e'loni", callback_data: 'gt:m:yan' }],
     [{ text: '❓ Qanday ishlaydi', callback_data: 'gt:m:yordam' }],
   ] } };
 }
@@ -391,7 +412,7 @@ async function handleCallback(cq) {
     const qism = data.slice(5);
     await tg.answerCallbackQuery(cq.id);
     await royxatniTold().catch(() => {});
-    if (!Object.keys(royxat).length && ['tan', 'bil', 'gap'].includes(qism)) {
+    if (!Object.keys(royxat).length && ['tan', 'bil', 'yan', 'gap'].includes(qism)) {
       await tg.editMessageText(CHAT_ID, msgId, "👥 Bot hali birorta guruhni tanimaydi.\n\nGuruhda kimdir (siz yoki Sirojiddin aka) bir marta botni teg qilib yozsin — masalan «@claude_asadbek_bot salom». Shundan keyin guruh shu ro'yxatda chiqadi.", { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
       return true;
     }
@@ -399,6 +420,7 @@ async function handleCallback(cq) {
     if (qism === 'yordam') await tg.editMessageText(CHAT_ID, msgId, YORDAM, { reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'gt:m:bosh' }]] } });
     if (qism === 'tan') await tg.editMessageText(CHAT_ID, msgId, `👋 Qaysi guruhga o'zimni tanishtiray?\n\n${TANISHTIRUV}`, { reply_markup: guruhTanlash('tan', true) });
     if (qism === 'bil') await tg.editMessageText(CHAT_ID, msgId, `📚 Qaysi guruhga e'lon qilay?\n\n${BILIM_ELON}`, { reply_markup: guruhTanlash('bil', true) });
+    if (qism === 'yan') await tg.editMessageText(CHAT_ID, msgId, `🆕 Yangiliklarni qaysi guruhga e'lon qilay?\n\n${YANGILIKLAR}`, { reply_markup: guruhTanlash('yan', true) });
     if (qism === 'gap') await tg.editMessageText(CHAT_ID, msgId, "🎙 Qaysi guruhda «Claude» bilan gaplashay? (keyin mavzu so'rayman)", { reply_markup: guruhTanlash('gap', false) });
     return true;
   }
@@ -419,7 +441,7 @@ async function handleCallback(cq) {
     await tg.editMessageText(CHAT_ID, msgId, `🎙 «${royxat[gm[1]] || 'guruh'}»da «Claude»ga gap ochildi.`);
     return true;
   }
-  const m = data.match(/^gt:(tan|bil):(.+)$/);
+  const m = data.match(/^gt:(tan|bil|yan):(.+)$/);
   if (!m) return false;
   const kim = m[2];
   const idlar = kim === 'hammasi' ? Object.keys(royxat) : [kim];
@@ -429,7 +451,7 @@ async function handleCallback(cq) {
     natija.push(`${r && r.ok ? '✅' : '⚠️'} ${royxat[id] || id}${r && !r.ok ? ` — ${r.description || 'xato'}` : ''}`);
   }
   await tg.answerCallbackQuery(cq.id, { text: 'Yuborildi' });
-  await tg.editMessageText(CHAT_ID, cq.message.message_id, `${m[1] === 'bil' ? "📚 E'lon" : '👋 Tanishtiruv'}:\n${natija.join('\n')}`);
+  await tg.editMessageText(CHAT_ID, cq.message.message_id, `${{ bil: "📚 E'lon", yan: '🆕 Yangiliklar', tan: '👋 Tanishtiruv' }[m[1]]}:\n${natija.join('\n')}`);
   return true;
 }
 
