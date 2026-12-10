@@ -104,6 +104,9 @@ function buyruqlarniOrnat() {
     { command: 'miya', description: '🧠 AI yordamchi holati' },
     { command: 'jamoa', description: '🤝 Botlar jamoasi' },
   ] }).catch(() => {});
+  // 🎨 profil matnlari (bot sahifasida va «Start» oldidan ko'rinadi)
+  tg.apiCall('setMyShortDescription', { short_description: "🤖 Asadbek akaning AI yordamchisi — kompyuter, botlar, guruhlar va topshiriqlar bir joyda." }).catch(() => {});
+  tg.apiCall('setMyDescription', { description: "🤖 Claude Asadbek — «Boshqa Connect» mebel ishxonasining AI yordamchisi.\n\n💻 Kompyuter va botlarni boshqaradi\n👥 Guruhlarda yordam beradi\n⏰ Topshiriqlarni eslatadi\n🌅 Har tong xulosa beradi\n📚 Jamoa bilimlarini yig'adi" }).catch(() => {});
 }
 
 function boshqaKeyboard() {
