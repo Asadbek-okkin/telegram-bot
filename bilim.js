@@ -67,6 +67,7 @@ function holatQoy(id, holat) {
   if (!y) return null;
   y.holat = holat;
   saqla();
+  if (holat === 'rad') navbatYoz(navbat().filter((x) => x.id !== id)); // rad etilgani qurilmaydi
   return y;
 }
 
@@ -175,7 +176,8 @@ function hisobot() {
   let matn = `📚 Bilim daftari\n\n`;
   if (k.length) {
     matn += `Tasdiq kutayotgan yangi bilimlar (${k.length}):\n\n`;
-    matn += k.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${x.matn}\n    — ${x.manba}${x.guruh ? `, «${x.guruh}»` : ''}`).join('\n\n');
+    // Telegram xabari 4096 belgidan oshmasin: har bilim qisqartiriladi (to'liq matni 🛠 tasdig'ida ko'rinadi)
+    matn += k.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${qisqa(x.matn, 180)}\n    — ${qisqa(x.manba, 40)}${x.guruh ? `, «${qisqa(x.guruh, 30)}»` : ''}`).join('\n\n');
     matn += '\n\n✅ saqlash · ❌ rad etish · 🛠 botga qo\'shish (funksiya)';
   } else {
     matn += "Tasdiq kutayotgan yangi bilim yo'q.";
@@ -236,15 +238,18 @@ async function handleCallback(cq) {
   }
   if (amal === 'hozir') {
     await javob("🔍 Guruhlar ko'rib chiqilmoqda…");
-    const n = await ajrat();
-    await yangila();
-    await tg().sendMessage(EGASI, n ? `🔍 ${n} ta yangi bilim topildi — yuqorida.` : "🔍 Yangi bilim topilmadi (guruhlarda yangi foydali gap bo'lmagan).");
+    // AI bir necha daqiqa o'ylashi mumkin - fonda, bot boshqa xabarlarni kutib qolmasin
+    ish = (async () => {
+      const n = await ajrat();
+      await yangila().catch(() => {});
+      await tg().sendMessage(EGASI, n ? `🔍 ${n} ta yangi bilim topildi — yuqorida.` : "🔍 Yangi bilim topilmadi (guruhlarda yangi foydali gap bo'lmagan).");
+    })().catch((e) => console.error('bilim hozir:', e.message));
     return true;
   }
   if (amal === 'royxat') {
     const s = royxat('saqlangan').slice(-20);
     await javob();
-    await tg().editMessageText(EGASI, msgId, s.length ? `📋 Saqlangan bilimlar (${royxat('saqlangan').length}):\n\n${s.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${x.matn}`).join('\n')}\n\n🗑 — o'chirish` : "📋 Hali saqlangan bilim yo'q.", {
+    await tg().editMessageText(EGASI, msgId, s.length ? `📋 Saqlangan bilimlar (${royxat('saqlangan').length}):\n\n${s.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${qisqa(x.matn, 160)}`).join('\n')}\n\n🗑 — o'chirish` : "📋 Hali saqlangan bilim yo'q.", {
       reply_markup: { inline_keyboard: [...s.map((x, i) => [{ text: `🗑 ${i + 1}`, callback_data: `bl:ochir:${x.id}` }]), [{ text: '⬅️ Orqaga', callback_data: 'bl:bosh' }]] },
     });
     return true;
@@ -270,7 +275,16 @@ async function handleCallback(cq) {
     await yangila();
     return true;
   }
-  if (amal === 'qosh') return funksiyaQosh(cq, arg);
+  if (amal === 'qosh') { // avval to'liq matn va kimdan kelgani - tasodifiy bosish avtonom qurishni boshlamasin
+    const x = daftar.find((d) => d.id === arg);
+    await javob(x ? undefined : 'Topilmadi');
+    if (!x) return true;
+    await tg().editMessageText(EGASI, msgId, `🛠 Botga qo'shaymi?\n\n${x.matn.slice(0, 1500)}\n\n— ${x.manba}${x.guruh ? `, «${x.guruh}»` : ''}\n\nKompyuterdagi Claude kodni yozadi, sinovlar o'tsa botga qo'shadi va bot yangilanadi.`, {
+      reply_markup: { inline_keyboard: [[{ text: '✅ Ha, qur', callback_data: `bl:qur:${x.id}` }, { text: '⬅️ Yo\'q, orqaga', callback_data: 'bl:bosh' }]] },
+    });
+    return true;
+  }
+  if (amal === 'qur') return funksiyaQosh(cq, arg);
   await javob();
   return true;
 }
@@ -345,10 +359,10 @@ function handleHttp(req, res, kalitTogri) {
 // Tasdiqlangan funksiyani kompyuterdagi Claude Code quradi (alohida nusxada, sinovlar o'tsa push).
 // Navbat: data/bilim-navbat.json [{id, matn, holat: kutmoqda|qurilmoqda, vaqt}]
 // Qurish fonda yuradi - bot boshqa xabarlarni kutib qolmaydi.
-const QURISH_MUDDAT = 40 * 60 * 1000;
+const QURISH_MUDDAT = 55 * 60 * 1000; // kompyuterdagi quruvchi (30 daq Claude + git/sinovlar) dan uzunroq
 const navbat = () => { const n = oqi('bilim-navbat.json', []); return Array.isArray(n) ? n : []; };
 const navbatYoz = (n) => yoz('bilim-navbat.json', n);
-const qisqa = (m) => { const s = String(m || '').replace(/\s+/g, ' ').trim(); return s.length > 80 ? `${s.slice(0, 80)}…` : s; };
+const qisqa = (m, n = 80) => { const s = String(m || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n)}…` : s; };
 let ish = Promise.resolve();
 const bandlar = new Set();
 
@@ -360,15 +374,25 @@ async function qur(id) {
   if (bandlar.has(id)) return 'band';
   const x = daftar.find((d) => d.id === id);
   if (!x) return 'yoq';
+  if (x.holat === 'rad') { navbatYoz(navbat().filter((d) => d.id !== id)); return 'rad'; }
+  const navbatdami = navbat().some((d) => d.id === id && d.holat === 'kutmoqda');
+  const navbatgaQoy = () => { if (!navbatdami) navbatYoz([...navbat().filter((d) => d.id !== id), { id, matn: x.matn, holat: 'kutmoqda', vaqt: Date.now() }]); };
+  // Bir vaqtda faqat bitta qurish (kompyuter ham navbat bilan quradi - parallel kutish taymerlari adashtiradi)
+  if (bandlar.size) {
+    navbatgaQoy();
+    if (!navbatdami) await tg().sendMessage(EGASI, `⏳ Hozir boshqa funksiya qurilmoqda. «${qisqa(x.matn)}» navbatga qo'yildi.`).catch(() => {});
+    return 'navbat';
+  }
   bandlar.add(id);
   try {
     const n = navbat().filter((d) => d.id !== id);
     navbatYoz([...n, { id, matn: x.matn, holat: 'qurilmoqda', vaqt: Date.now() }]);
-    const r = await require('./claude-sessiya').kuzatuvchigaBuyruq({ amal: 'funksiya', matn: qurishMatni(x) }, QURISH_MUDDAT);
+    const r = await require('./claude-sessiya').kuzatuvchigaBuyruq({ amal: 'funksiya', matn: qurishMatni(x), bilimId: id }, QURISH_MUDDAT);
     const qolgan = navbat().filter((d) => d.id !== id);
     if (!r.ok && (r.ulanmagan || /aloqa yo'q/.test(String(r.xato || '')))) {
       navbatYoz([...qolgan, { id, matn: x.matn, holat: 'kutmoqda', vaqt: Date.now() }]);
-      await tg().sendMessage(EGASI, `💻 Kompyuter hozir o'chiq. «${qisqa(x.matn)}» navbatga qo'yildi - kompyuter yoqilganda qo'shiladi.`).catch(() => {});
+      // Xabar faqat birinchi marta - navbat har daqiqa tekshirilganda qayta yozilmaydi
+      if (!navbatdami) await tg().sendMessage(EGASI, `💻 Kompyuter hozir o'chiq. «${qisqa(x.matn)}» navbatga qo'yildi - kompyuter yoqilganda qo'shiladi.`).catch(() => {});
       return 'ulanmagan';
     }
     navbatYoz(qolgan);
@@ -399,7 +423,8 @@ async function navbatTekshir() {
   navbatYurmoqda = true;
   try {
     for (const x of navbat().filter((d) => d.holat === 'kutmoqda')) {
-      if (await qur(x.id) === 'ulanmagan') break;
+      const r = await qur(x.id);
+      if (r === 'ulanmagan' || r === 'navbat' || r === 'band') break;
     }
   } finally { navbatYurmoqda = false; }
 }

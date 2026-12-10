@@ -236,11 +236,94 @@ test('boshqa yo\'llarni ushlamaydi', async () => {
 
 // ---------------------------------------------------------------- Task 5: 🛠 Botga qo'shish
 // Tugma darrov javob beradi (bot to'xtab qolmasin), qurish fonda - sinov bilim._ish ni kutadi
+const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+// «🛠» avval tasdiq so'raydi (bl:qosh), qurish «✅ Ha, qur» (bl:qur) dan keyin
 const cbQosh = async (id) => {
-  const r = await bilim.handleCallback({ id: 'q', data: `bl:qosh:${id}`, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+  const r = await cb(`bl:qur:${id}`);
   await bilim._ish();
   return r;
 };
+
+test('🛠 tugmasi darrov qurmaydi - avval to\'liq matn va manba bilan tasdiq so\'raydi', async () => {
+  yangiPapka();
+  const f = bilim.qosh({ matn: 'Bot har juma smeta eslatmasini yuborsin', tur: 'funksiya', manba: 'Ali', guruh: 'Boshqa' });
+  let chaqirildi = 0;
+  sessiyaStub.kuzatuvchigaBuyruq = async () => { chaqirildi++; return { ok: false, xato: 'x' }; };
+  await cb(`bl:qosh:${f.id}`);
+  await bilim._ish();
+  assert.strictEqual(chaqirildi, 0);
+  const e = yuborilgan.find((x) => x[0] === 'edit');
+  assert.match(e[2], /smeta eslatmasini/);
+  assert.match(e[2], /Ali/);
+  assert.ok(JSON.stringify(e[3]).includes(`bl:qur:${f.id}`));
+});
+
+test('kompyuter o\'chiq paytida navbat har daqiqada qayta xabar yubormaydi', async () => {
+  yangiPapka();
+  bilim.start(EGA, { yangila: async () => {} }, false);
+  const f = bilim.qosh({ matn: 'Bot ertalab hisobot yozsin', tur: 'funksiya', manba: 'guruh' });
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true });
+  await cbQosh(f.id);
+  await bilim.navbatTekshir();
+  await bilim.navbatTekshir();
+  assert.strictEqual(yuborilgan.filter((x) => x[0] === 'send' && /o'chiq/.test(x[2])).length, 1);
+});
+
+test('rad etilgan funksiya navbatdan chiqadi va qurilmaydi', async () => {
+  yangiPapka();
+  bilim.start(EGA, { yangila: async () => {} }, false);
+  const f = bilim.qosh({ matn: 'Bot kechasi musiqa qo\'ysin', tur: 'funksiya', manba: 'guruh' });
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true });
+  await cbQosh(f.id);
+  await cb(`bl:yoq:${f.id}`);
+  assert.strictEqual(bilim.navbat().length, 0);
+  let chaqirildi = 0;
+  sessiyaStub.kuzatuvchigaBuyruq = async () => { chaqirildi++; return { ok: true, commit: 'x' }; };
+  await cbQosh(f.id);
+  assert.strictEqual(chaqirildi, 0);
+});
+
+test('bir vaqtda faqat bitta qurish - ikkinchisi navbatga turadi; kompyuterga bilim id ham boradi', async () => {
+  yangiPapka();
+  bilim.start(EGA, { yangila: async () => {} }, false);
+  const a = bilim.qosh({ matn: 'Bot birinchi ishni qilsin', tur: 'funksiya', manba: 'guruh' });
+  const b = bilim.qosh({ matn: 'Bot ikkinchi vazifani bajarsin', tur: 'funksiya', manba: 'guruh' });
+  const berilgan = [];
+  let tugat;
+  sessiyaStub.kuzatuvchigaBuyruq = (x) => { berilgan.push(x); return new Promise((r) => { tugat = r; }); };
+  await cb(`bl:qur:${a.id}`);
+  await cb(`bl:qur:${b.id}`);
+  assert.strictEqual(berilgan.length, 1);
+  assert.strictEqual(berilgan[0].bilimId, a.id);
+  assert.ok(bilim.navbat().some((x) => x.id === b.id && x.holat === 'kutmoqda'));
+  tugat({ ok: false, xato: 'x' });
+  await bilim._ish();
+});
+
+test('hisobot va saqlanganlar ro\'yxati Telegram chegarasidan (4096) oshmaydi', async () => {
+  yangiPapka();
+  for (let i = 0; i < 25; i++) bilim.qosh({ matn: `${i} raqamli juda uzun bilim ${'soʻz'.repeat(1)} ${`x${i} `.repeat(150)}`, tur: 'bilim', manba: 'guruh', guruh: 'Boshqa gruoup' });
+  assert.ok(bilim.hisobot().matn.length < 4000);
+  for (const x of bilim.royxat('kutilmoqda')) bilim.holatQoy(x.id, 'saqlangan');
+  await cb('bl:royxat');
+  const e = yuborilgan.filter((x) => x[0] === 'edit').pop();
+  assert.ok(e[2].length < 4000);
+});
+
+test('«Hozir o\'rgan» botni kutdirmaydi (AI fonda ishlaydi)', async () => {
+  yangiPapka();
+  bilim.yigish({ chat: { id: -5, title: 'G' }, from: { id: 1, first_name: 'A' }, text: 'Smeta jumada', date: Math.floor(Date.now() / 1000) });
+  const miya = require.cache[require.resolve(path.join(ROOT, 'miya.js'))].exports;
+  const eski = miya.fikrla;
+  let tugat;
+  miya.fikrla = () => new Promise((r) => { tugat = r; });
+  const t0 = Date.now();
+  await cb('bl:hozir');
+  assert.ok(Date.now() - t0 < 500);
+  tugat('[]');
+  await bilim._ish();
+  miya.fikrla = eski;
+});
 
 test('tugma qurish tugashini kutmaydi (bot boshqa xabarlarni ishlashda davom etadi)', async () => {
   yangiPapka();
@@ -248,7 +331,7 @@ test('tugma qurish tugashini kutmaydi (bot boshqa xabarlarni ishlashda davom eta
   let tugat;
   sessiyaStub.kuzatuvchigaBuyruq = () => new Promise((r) => { tugat = r; });
   const t0 = Date.now();
-  await bilim.handleCallback({ id: 'q', data: `bl:qosh:${f.id}`, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+  await cb(`bl:qur:${f.id}`);
   assert.ok(Date.now() - t0 < 500);
   tugat({ ok: false, xato: 'x' });
   await bilim._ish();
