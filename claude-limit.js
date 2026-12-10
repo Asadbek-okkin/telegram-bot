@@ -2,7 +2,7 @@
 Manba: kompyuterdagi Claude Code status qatori (rate_limits) -> hooks/claude_telegram.py statusline ->
 ~/.claude/tg-sessiya/limit.json -> kuzatuvchi har 30 s serverga (holat.claude_limit).
 Kirish kaliti yoki email hech qachon serverga yuborilmaydi - faqat foizlar.
-Buyruq: /limit (shaxsiy chatda va botlar guruhida). Guruhga va egasiga: har 10% (10…100) ga yetganda ogohlantirish + eng ko'p sarflagan loyiha
+Buyruq: /limit (shaxsiy chatda va botlar guruhida). Guruhga va egasiga: 50/75/90/100% ga yetganda ogohlantirish + eng ko'p sarflagan loyiha
 va har kuni 09:00 dagi umumiy hisobotda. */
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +10,7 @@ const tg = require('./telegram-api');
 
 const FAYL = process.env.CLAUDE_LIMIT_FAYL || path.join(__dirname, 'data', 'claude-limit.json');
 const TARIF = process.env.CLAUDE_TARIF || 'Claude Ultra';
-const CHEGARALAR = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]; // har 10% da ogohlantirish
+const CHEGARALAR = [50, 75, 90, 100]; // faqat muhim chegaralarda (avval har 10% da edi — haftasiga 10 xabar, ortiqcha)
 
 let holat = null; // {vaqt, five_hour:{foiz, tiklanadi}, seven_day:{...}, ogohlantirilgan:{}}
 try { holat = JSON.parse(fs.readFileSync(FAYL, 'utf8')); } catch {}
@@ -107,7 +107,7 @@ function keldi(l, hozirMs = Date.now()) {
     .filter((x) => x && x.loyiha && Number.isFinite(Number(x.ulush)))
     .slice(0, 5).map((x) => ({ loyiha: String(x.loyiha).slice(0, 60), ulush: Number(x.ulush) }));
   holat = { vaqt: Number(l.vaqt), five_hour: toza(l.five_hour), seven_day: toza(l.seven_day), loyihalar,
-    ogohlantirilgan: eski.ogohlantirilgan || {}, hisobot: eski.hisobot || { daq: 60, oxirgi: 0 } };
+    ogohlantirilgan: eski.ogohlantirilgan || {}, hisobot: eski.hisobot || { daq: 0, oxirgi: 0, v2: true } };
   // haftalik chegaralar: har 10% (10, 20 … 100), har tiklanish davrida har biri bir marta.
   // Bir yo'la bir nechtasi o'tilgan bo'lsa (masalan bot o'chiq turgan) - faqat eng kattasi haqida bitta xabar.
   const w = holat.seven_day;
@@ -121,7 +121,7 @@ function keldi(l, hozirMs = Date.now()) {
     if (yangi.length) {
       o.chegaralar.push(...yangi);
       const c = Math.max(...yangi);
-      const belgi = c >= 90 ? '🚨' : c >= 70 ? '⚠️' : c >= 50 ? '🟡' : '📊';
+      const belgi = c >= 90 ? '🚨' : c >= 75 ? '⚠️' : '🟡';
       let xabar = `${belgi} Claude haftalik limiti ${c}% ga yetdi: hozir ${w.foiz.toFixed(0)}% ishlatildi, ${Math.max(0, 100 - w.foiz).toFixed(0)}% qoldi.\n${ustun(w.foiz)}\n🔄 ${toshkent(w.tiklanadi)} da tiklanadi (${qolgan(w.tiklanadi)} qoldi).`;
       if (loyihalar.length) xabar += `\n\n🏗 Eng ko'p sarflagan loyiha: ${loyihalar[0].loyiha} (${loyihalar[0].ulush.toFixed(0)}%)${loyihaRoyxati(loyihalar.slice(1, 3))}`;
       const g = guruhOl();
@@ -157,9 +157,12 @@ const ORALIQLAR = [0, 30, 60, 120, 180, 360, 720];
 
 function hisobotSozlama() {
   if (!holat) holat = {};
-  if (!holat.hisobot) holat.hisobot = { daq: 60, oxirgi: 0 };
+  // v2: soatlik hisobot standart holatda o'chiq (limit 09:00 dagi ertalabki xabarda baribir keladi).
+  // Eski «har 60 daqiqa» sozlamasi bir marta o'chiriladi; kerak bo'lsa /hisobot 60 bilan qayta yoqiladi.
+  if (!holat.hisobot || !holat.hisobot.v2) holat.hisobot = { daq: 0, oxirgi: 0, v2: true };
   return holat.hisobot;
 }
+const hisobotOraligi = () => hisobotSozlama().daq;
 
 function oraliqNomi(d) {
   return d === 0 ? "o'chirilgan" : d < 60 ? `har ${d} daqiqada` : `har ${d / 60} soatda`;
@@ -235,4 +238,4 @@ function start(chatId, guruhFn) {
   setInterval(davriyTekshir, 60000).unref();
 }
 
-module.exports = { keldi, matn, qisqa, handleText, start, yuborYangi, yangila, tiklanishTekshir };
+module.exports = { keldi, matn, qisqa, handleText, start, yuborYangi, yangila, tiklanishTekshir, hisobotOraligi };
