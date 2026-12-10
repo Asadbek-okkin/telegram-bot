@@ -458,6 +458,14 @@ async function handleCallback(cq) {
   return true;
 }
 
+// 👀 Guruhga kelgan har yangi xabar (odamniki, xizmat xabari emas) - «ko'rdim» reaksiyasi; guruhda reaksiya o'chmaydi
+const KONTENT = ['text', 'caption', 'photo', 'video', 'voice', 'audio', 'document', 'sticker', 'video_note', 'animation', 'poll', 'location', 'contact'];
+function korildi(message) {
+  if (!message || !message.chat || !message.from || message.from.is_bot) return;
+  if (!KONTENT.some((k) => message[k])) return;
+  tg.reaksiya(message.chat.id, message.message_id, '👀');
+}
+
 // bot.js: guruh xabari. true - bizniki (egasining topshirig'i yoki boshqalar bilan suhbat)
 async function handleGroupMessage(message) {
   if (message.chat) guruhniEsla(message.chat);
@@ -546,4 +554,4 @@ async function handleGroupMessage(message) {
 
 const kutyaptimi = () => !!(gapKutish && Date.now() - gapKutish.vaqt < 10 * 60 * 1000);
 
-module.exports = { TUGMA, kutyaptimi, handleGroupMessage, handleText, handleCallback, royxatniTold, _unut };
+module.exports = { TUGMA, korildi, kutyaptimi, handleGroupMessage, handleText, handleCallback, royxatniTold, _unut };

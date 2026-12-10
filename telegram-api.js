@@ -85,6 +85,7 @@ function reaksiya(chatId, messageId, emoji, { api = apiCall, kechikish = REAKSIY
     .then((r) => {
       if (r && !r.ok) { console.error('reaksiya:', r.description); return; }
       if (JARAYON.has(emoji)) return;
+      if (String(chatId).startsWith('-')) return; // guruhlar: alohida qoida - reaksiya qoladi (o'chirilmaydi)
       const t = setTimeout(() => {
         ochirishTaymer.delete(k);
         api('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [] }).catch(() => {});

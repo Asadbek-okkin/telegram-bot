@@ -435,6 +435,7 @@ async function pollLoop() {
           } else if (message.chat.type === 'private') {
             await require('./klaviatura').begona(message); // ⌨️ do'stlar /start -> klaviatura APK
           } else if (message.chat.type === 'group' || message.chat.type === 'supergroup') {
+            require('./guruh-topshiriq').korildi(message); // 👀 har yangi xabarga «ko'rdim» (guruhda reaksiya qoladi)
             if (await require('./klaviatura-xizmat').guruhXabari(message)) continue; // ⌨️ /klaviatura_guruh, /klaviatura_stat
             if (await botlar.handleGroupMessage(message)) continue; // 🛡 botlar taxtasi guruhi
             if (await require('./topshiriq').handleGroupMessage(message)) continue; // ⏰ /topshiriq - xodimga topshiriq va eslatma

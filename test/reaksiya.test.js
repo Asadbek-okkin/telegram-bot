@@ -32,3 +32,10 @@ test('yangi reaksiya qo\'yilsa eskisining o\'chirish taymeri bekor bo\'ladi', as
   await kut(60);
   assert.strictEqual(y.chaqiriqlar.length, 2); // 👌, 👀 - bo'sh reaksiya yuborilmadi
 });
+
+test('guruhdagi reaksiya o\'chirilmaydi (guruhlar uchun alohida qoida)', async () => {
+  const y = yozuvchi();
+  await reaksiya(-100555, 13, '👌', { api: y.api, kechikish: 30 });
+  await kut(60);
+  assert.strictEqual(y.chaqiriqlar.length, 1);
+});
