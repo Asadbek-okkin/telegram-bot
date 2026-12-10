@@ -65,7 +65,7 @@ async function botgaQaratilgan(message) {
 function ochirishmi(text, u) {
   const t = String(text || '').replace(new RegExp(`@${u}\\b`, 'ig'), '').toLowerCase()
     .replace(/ş/g, 'sh').replace(/ç/g, 'ch').replace(/['‘’`ʻʼ]/g, '').trim();
-  return t.length <= 40 && /(^|[\s/])(ochir|delete|del$|удали)/.test(t);
+  return t.length <= 40 && /(^|[\s/])(ochi+r|delete|del$|удали)/.test(t);
 }
 
 function sarlavha(k) {
