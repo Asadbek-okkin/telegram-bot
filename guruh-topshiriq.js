@@ -79,7 +79,9 @@ function sarlavha(k) {
 
 // Guruh sessiyasiga boradigan matn
 function sessiyaMatni(k, belgilar) {
+  const b = require('./bilim').kontekst();
   let m = `👥 GURUH TOPSHIRIG'I («${k.guruh}» Telegram guruhi; Asadbek teg qildi).\n\n${k.matn || '(alohida matn yo\'q — topshiriq quyidagi xabarda)'}`;
+  if (b) m = `📚 Jamoa bilimlari (Asadbek tasdiqlagan):\n${b}\n\n${m}`;
   if (k.reply) m += `\n\nReply qilingan xabar (${k.reply.kim}):\n${k.reply.matn || '(matnsiz)'}`;
   if (belgilar) m += `\n${belgilar}`;
   return m;
@@ -124,6 +126,11 @@ Qoidalar (QAT'IY):
   faqat Asadbek akadan qabul qilishingni ayt.
 - Kompyuter, fayllar, parollar, kalitlar, botning ichki ishlari haqida hech narsa aytma. Siyosat/din mavzusiga kirma.
 - Faqat javob matnini yoz, ism yoki "Claude Asadbek:" deb boshlama.`;
+function suhbatTizim() {
+  const b = require('./bilim').kontekst();
+  return b ? `${SUHBAT_TIZIM}\n\nJamoa bilimlari (Asadbek tasdiqlagan, kerak bo'lsa tayan):\n${b}` : SUHBAT_TIZIM;
+}
+
 // Oddiy «Claude» - Sirojiddinning akkaunti; bizniki: «Claude'ingiz», «Claude Asadbek», «Asadbekning boti/Claude'i»
 const NOMI_ATALDI = /claude\s*['‘’`ʻʼ]?\s*(ingiz|ing\b|ingga|ingni|ingdan|ingizga|ingizni|ingizdan)|claude\s*asadbek|asadbek\s*(ning|akaning)?\s*(boti|claude)/i;
 const tarixlar = new Map(); // guruh id -> [{role, content}]
@@ -152,7 +159,7 @@ async function suhbat(message, matn) {
   tg.apiCall('sendChatAction', { chat_id: gid, action: 'typing' }).catch(() => {});
   let javob = '';
   try {
-    javob = String((await require('./miya').fikrla(tarix.slice(-16), SUHBAT_TIZIM)) || '').trim();
+    javob = String((await require('./miya').fikrla(tarix.slice(-16), suhbatTizim())) || '').trim();
   } catch (e) {
     console.error('guruh suhbat:', e.message);
   }
@@ -191,7 +198,7 @@ async function gapOch(gid, mavzu) {
     + "Hech qanday voqea to'qima, odamlar haqida gapirma. Oxirida unga bitta savol ber.";
   let javob = '';
   try {
-    javob = String((await require('./miya').fikrla([{ role: 'user', content: so }], SUHBAT_TIZIM)) || '').trim();
+    javob = String((await require('./miya').fikrla([{ role: 'user', content: so }], suhbatTizim())) || '').trim();
   } catch (e) {
     console.error('gapOch:', e.message);
   }
@@ -374,6 +381,9 @@ async function handleCallback(cq) {
 async function handleGroupMessage(message) {
   if (message.chat) guruhniEsla(message.chat);
   if (!message.from || message.from.is_bot) return false;
+  const bilim = require('./bilim');
+  if (bilim.eslabQol(message)) return true; // 📚 «eslab qol: …» - bilim daftariga
+  bilim.yigish(message); // 📚 kunlik o'rganish uchun buferga
   if (String(message.from.id) !== CHAT_ID && message.from.first_name === 'Claude') { // Sirojiddinning AI akkaunti
     oxirgiClaude.set(String(message.chat.id), message.message_id, message.from.username);
   }

@@ -80,9 +80,89 @@ function kontekst(n = 30) {
   return s.length ? s.map((x) => `• ${x.matn}`).join('\n') : '';
 }
 
+// ---------------------------------------------------------------- guruhlardan o'rganish
+const EGASI = '313364362';
+const KUN_MS = 24 * 3600 * 1000;
+let bufer = {}; // gid -> {nomi, xabarlar: [{kim, matn, vaqt}]}
+
+function kimNomi(u) {
+  return u ? ([u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || String(u.id)) : "noma'lum";
+}
+
+// Guruhdagi har matnli xabar buferga (faqat matn, 24 soat)
+function yigish(message) {
+  const matn = String(message.text || message.caption || '').trim();
+  if (!matn || matn.startsWith('/')) return;
+  const gid = String(message.chat.id);
+  const g = bufer[gid] || { nomi: message.chat.title || 'guruh', xabarlar: [] };
+  g.nomi = message.chat.title || g.nomi;
+  g.xabarlar.push({ kim: kimNomi(message.from), matn: matn.slice(0, 1000), vaqt: (message.date ? message.date * 1000 : Date.now()) });
+  if (g.xabarlar.length > 400) g.xabarlar = g.xabarlar.slice(-400);
+  bufer[gid] = g;
+  yoz('bilim-bufer.json', bufer);
+}
+
+const MAXFIY = /parol|password|kalit|token|api[\s_-]?key|\+?998\d{9}|\b\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|karta|plastik|maosh|oylik/i;
+
+const AJRAT_TIZIM = `Sen ish guruhi yozishmalaridan BILIM ajratuvchisan. Faqat quyidagilarni ol:
+- aniq aytilgan, ish uchun foydali qoida yoki ma'lumot (tur: "bilim");
+- jamoaning takrorlanadigan ish odati, tartibi (tur: "odat");
+- botga qo'shilishi mumkin bo'lgan yangi funksiya g'oyasi, aniq so'ralgan bo'lsa (tur: "funksiya").
+OLMA: hazil, taxmin, gap-so'z, kimningdir xatosi, shaxsiy narsa, parol/kalit/telefon/pul, bir martalik gap.
+Har bilim — o'zbekcha (lotin), bitta qisqa mustaqil gap. Faqat JSON massiv qaytar:
+[{"matn":"...","tur":"bilim|odat|funksiya"}]. Hech narsa bo'lmasa: []`;
+
+function jsonMassiv(javob) {
+  const m = String(javob || '').match(/\[[\s\S]*\]/);
+  if (!m) return [];
+  try {
+    const a = JSON.parse(m[0]);
+    return Array.isArray(a) ? a : [];
+  } catch { return []; }
+}
+
+// Har guruh buferini AI'ga beradi -> yangi yozuvlar soni; bufer bo'shatiladi
+async function ajrat() {
+  let soni = 0;
+  const chegara = Date.now() - KUN_MS;
+  for (const [gid, g] of Object.entries(bufer)) {
+    const xabarlar = g.xabarlar.filter((x) => x.vaqt >= chegara);
+    delete bufer[gid];
+    if (!xabarlar.length) continue;
+    const matn = xabarlar.map((x) => `${x.kim}: ${x.matn}`).join('\n').slice(-30000);
+    let javob = '';
+    try {
+      javob = await require('./miya').fikrla([{ role: 'user', content: `«${g.nomi}» guruhi yozishmalari:\n\n${matn}` }], AJRAT_TIZIM);
+    } catch (e) {
+      console.error('bilim ajrat:', e.message);
+      continue;
+    }
+    for (const b of jsonMassiv(javob)) {
+      if (!b || !b.matn || MAXFIY.test(String(b.matn))) continue;
+      if (qosh({ matn: b.matn, tur: b.tur, manba: 'guruh', guruh: g.nomi }).yangi) soni++;
+    }
+  }
+  yoz('bilim-bufer.json', bufer);
+  return soni;
+}
+
+// «📚 eslab qol: …» (guruhda) - egasi yozsa darrov saqlanadi, boshqalarniki tasdiqqa
+function eslabQol(message) {
+  const m = String(message.text || message.caption || '').match(/^\s*(?:📚\s*)?eslab\s*qol\s*[:\-–—]\s*([\s\S]+)/i);
+  if (!m) return false;
+  const egasi = String(message.from && message.from.id) === EGASI;
+  if (MAXFIY.test(m[1])) return true; // maxfiy - saqlanmaydi, jim
+  qosh({ matn: m[1], tur: 'bilim', manba: kimNomi(message.from), guruh: message.chat && message.chat.title }, egasi ? 'saqlangan' : 'kutilmoqda');
+  try { require('./telegram-api').reaksiya(message.chat.id, message.message_id, '👌'); } catch {}
+  return true;
+}
+
 function _sinov(papka) {
   PAPKA = papka;
   yukla();
+  bufer = oqi('bilim-bufer.json', {});
 }
 
-module.exports = { qosh, holatQoy, royxat, kontekst, _sinov };
+bufer = oqi('bilim-bufer.json', {});
+
+module.exports = { qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, _sinov };

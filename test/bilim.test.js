@@ -23,6 +23,15 @@ const tgStub = {
 };
 stub('telegram-api.js', tgStub);
 stub('miya.js', { fikrla: async () => miyaJavob });
+// claude-sessiya o'zi setInterval ochadi (sinov jarayoni tugamay qoladi) - kerakli qismi stub
+const sessiyaStub = {
+  mdTozala: (t) => String(t),
+  qismlarga: (t) => [String(t)],
+  rasmSaqla: async () => 'r',
+  faylSaqla: async () => '[[fayl:x:y]]',
+  kuzatuvchigaBuyruq: async () => ({ ok: false, xato: "kompyuter bilan aloqa yo'q" }),
+};
+stub('claude-sessiya.js', sessiyaStub);
 const bilim = require('../bilim');
 
 function yangiPapka() {
@@ -55,6 +64,68 @@ test('saqlangan bilim kontekstga tushadi, rad etilgani tushmaydi', () => {
   assert.match(bilim.kontekst(), /CNC da avval kontur kesiladi/);
   bilim.holatQoy(id, 'rad');
   assert.strictEqual(bilim.kontekst(), '');
+});
+
+// ---------------------------------------------------------------- Task 2: guruhdan o'rganish
+const guruh = { id: -1001, type: 'supergroup', title: "AI'lar kengashi" };
+const xabar = (text, from = { id: 9, first_name: 'Sirojiddin' }, extra = {}) => ({ message_id: 1, date: Math.floor(Date.now() / 1000), chat: guruh, from, text, ...extra });
+
+test('Gemini JSON massiv qaytarsa - bilim kutilmoqda bo\'lib qo\'shiladi', async () => {
+  yangiPapka();
+  bilim.yigish(xabar('CNC da avval kontur, keyin teshiklar kesiladi'));
+  miyaJavob = 'Mana: [{"matn":"CNC da avval kontur kesiladi","tur":"odat"}]';
+  assert.strictEqual(await bilim.ajrat(), 1);
+  assert.strictEqual(bilim.royxat('kutilmoqda')[0].tur, 'odat');
+  assert.strictEqual(bilim.royxat('kutilmoqda')[0].guruh, "AI'lar kengashi");
+});
+
+test('Gemini JSON bo\'lmagan matn qaytarsa - xato yo\'q, 0', async () => {
+  yangiPapka();
+  bilim.yigish(xabar('salom'));
+  miyaJavob = 'Kechirasiz, bilim topilmadi';
+  assert.strictEqual(await bilim.ajrat(), 0);
+});
+
+test('maxfiy narsa (parol, telefon) daftarga tushmaydi', async () => {
+  yangiPapka();
+  bilim.yigish(xabar('parol 12345'));
+  miyaJavob = '[{"matn":"Wi-Fi parol: 12345","tur":"bilim"},{"matn":"Ustaning raqami +998901234567","tur":"bilim"}]';
+  assert.strictEqual(await bilim.ajrat(), 0);
+});
+
+test('25 soat oldingi xabar ajratishga berilmaydi, bufer bo\'shatiladi', async () => {
+  yangiPapka();
+  bilim.yigish(xabar('eski gap', undefined, { date: Math.floor(Date.now() / 1000) - 25 * 3600 }));
+  let chaqirildi = false;
+  stub('miya.js', { fikrla: async () => { chaqirildi = true; return '[]'; } });
+  assert.strictEqual(await bilim.ajrat(), 0);
+  assert.strictEqual(chaqirildi, false);
+  stub('miya.js', { fikrla: async () => miyaJavob });
+});
+
+test('egasi «📚 eslab qol: …» desa darrov saqlanadi', () => {
+  yangiPapka();
+  assert.strictEqual(bilim.eslabQol(xabar("📚 eslab qol: smeta har juma yangilanadi", { id: 313364362, first_name: 'Asadbek' })), true);
+  assert.strictEqual(bilim.royxat('saqlangan').length, 1);
+});
+
+test('boshqalar «eslab qol» desa kutilmoqda bo\'ladi, oddiy gap - yo\'q', () => {
+  yangiPapka();
+  assert.strictEqual(bilim.eslabQol(xabar('eslab qol: kroy fayllari D:\\Kroy da')), true);
+  assert.strictEqual(bilim.royxat('kutilmoqda').length, 1);
+  assert.strictEqual(bilim.eslabQol(xabar('bugun havo yaxshi')), false);
+});
+
+test('guruhda «eslab qol» guruh-topshiriq orqali daftarga tushadi va suhbat ko\'rsatmasiga qo\'shiladi', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  assert.strictEqual(await gt.handleGroupMessage(xabar('📚 eslab qol: kroy fayllari juma kuni arxivlanadi', { id: 313364362, first_name: 'Asadbek' })), true);
+  assert.strictEqual(bilim.royxat('saqlangan').length, 1);
+  let tizim = '';
+  stub('miya.js', { fikrla: async (m, t) => { tizim = t; return 'ok'; } });
+  await gt.handleGroupMessage(xabar('@claude_asadbek_bot salom', { id: 9, first_name: 'Sirojiddin' }));
+  stub('miya.js', { fikrla: async () => miyaJavob });
+  assert.match(tizim, /kroy fayllari juma kuni arxivlanadi/);
 });
 
 test('daftar diskdan qayta o\'qiladi (bot qayta ishga tushsa)', () => {
