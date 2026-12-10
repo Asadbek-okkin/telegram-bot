@@ -111,6 +111,9 @@ async function belgilarTayyorla(k) {
 // Egasidan boshqa kishi (yoki Sirojiddinning «Claude» akkaunti) botni teg qilsa / botga reply qilsa - bot hazilkash
 // hamkasb sifatida qisqa javob beradi (miya.js: Gemini). Hech qanday topshiriq bajarilmaydi: AI'da vosita yo'q.
 // Ikki bot bir-biriga cheksiz javob yozib qolmasin: har kishiga 10 daqiqada 4 ta, guruhga 10 ta javob.
+// AI ba'zan «@Claude» deb yozadi - bunday foydalanuvchi yo'q (haqiqiysi @boshqa_claude), teg emas, oddiy ism bo'lsin
+const soxtaTeg = (t) => String(t).replace(/@(Claude|ClaudeAsadbek)(?![\w])/gi, '$1');
+
 const SUHBAT_TIZIM = `Sen «Claude Asadbek» — Asadbekning Telegram boti (sun'iy intellekt). «Boshqa Connect» mebel ishxonasining
 ish guruhidasan; guruhda xo'jayin va hamkasblar bor. «Claude» (shogirt) — Sirojiddinning AI akkaunti, sening AI hamkasbing:
 u bilan yengil, do'stona hazillash.
@@ -164,7 +167,7 @@ async function suhbat(message, matn) {
     console.error('guruh suhbat:', e.message);
   }
   if (!javob || /Sen «Claude Asadbek»|Qoidalar:/.test(javob)) return true; // AI ishlamadi yoki ko'rsatmani qaytardi - jim
-  javob = require('./claude-sessiya').mdTozala(javob).slice(0, 1500);
+  javob = soxtaTeg(require('./claude-sessiya').mdTozala(javob)).slice(0, 1500);
   tarix.push({ role: 'assistant', content: javob });
   tarixlar.set(gid, tarix.slice(-20));
   // Sirojiddinning «Claude»iga javob - @username bilan teg ham qilamiz: u teg orqali sezib, suhbatni davom ettirsin
@@ -206,7 +209,7 @@ async function gapOch(gid, mavzu) {
     await tg.sendMessage(CHAT_ID, '🤷 /gaplash: AI javob bermadi, birozdan keyin qayta urinib ko\'ring.');
     return;
   }
-  javob = require('./claude-sessiya').mdTozala(javob).slice(0, 1500);
+  javob = soxtaTeg(require('./claude-sessiya').mdTozala(javob)).slice(0, 1500);
   const tarix = tarixlar.get(gid) || [];
   tarix.push({ role: 'assistant', content: javob });
   tarixlar.set(gid, tarix.slice(-20));

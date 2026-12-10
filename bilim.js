@@ -103,7 +103,11 @@ function yigish(message) {
   yoz('bilim-bufer.json', bufer);
 }
 
-const MAXFIY = /parol|password|kalit|token|api[\s_-]?key|\+?998\d{9}|\b\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|karta|plastik|maosh|oylik/i;
+// Maxfiy: parol, kalit/token, telefon, karta raqami, maosh. «kalit» va «oylik» yolg'iz ushlanmaydi
+// (eshik kaliti, oylik hisobot - oddiy ish gaplari), faqat «api/maxfiy kalit», «oylik maosh» kabi.
+const MAXFIY = /parol|password|\btoken|api[\s_-]?(key|kalit)|maxfiy\s*kalit|kalit\s*so['‘’ʻ]?z|\d{8,10}:[\w-]{30,}|\+?998\d{9}|\b\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|\b(?:\d{4}[\s-]?){3}\d{4}\b|karta|plastik|maosh|ish\s*haqi/i;
+const ESLAB_CHEGARA = 5; // bir odam 10 daqiqada
+const eslabIzi = new Map(); // userId -> [vaqt]
 
 const AJRAT_TIZIM = `Sen ish guruhi yozishmalaridan BILIM ajratuvchisan. Faqat quyidagilarni ol:
 - aniq aytilgan, ish uchun foydali qoida yoki ma'lumot (tur: "bilim");
@@ -152,7 +156,17 @@ function eslabQol(message) {
   const m = String(message.text || message.caption || '').match(/^\s*(?:📚\s*)?eslab\s*qol\s*[:\-–—]\s*([\s\S]+)/i);
   if (!m) return false;
   const egasi = String(message.from && message.from.id) === EGASI;
-  if (MAXFIY.test(m[1])) return true; // maxfiy - saqlanmaydi, jim
+  if (MAXFIY.test(m[1])) { // maxfiy - saqlanmaydi; egasiga sababini aytamiz (boshqalarga jim)
+    if (egasi) require('./telegram-api').sendMessage(EGASI, "🔒 «eslab qol» saqlanmadi: matnda maxfiy narsa bor (parol, kalit, telefon, karta yoki maosh). Bunday narsalar daftarga yozilmaydi.").catch(() => {});
+    return true;
+  }
+  if (!egasi) { // bir odam daftarni to'ldirib tashlamasin
+    const kim = String(message.from && message.from.id);
+    const iz = (eslabIzi.get(kim) || []).filter((t) => Date.now() - t < 10 * 60 * 1000);
+    if (iz.length >= ESLAB_CHEGARA) return true;
+    iz.push(Date.now());
+    eslabIzi.set(kim, iz);
+  }
   qosh({ matn: m[1], tur: 'bilim', manba: kimNomi(message.from), guruh: message.chat && message.chat.title }, egasi ? 'saqlangan' : 'kutilmoqda');
   try { require('./telegram-api').reaksiya(message.chat.id, message.message_id, '👌'); } catch {}
   return true;
@@ -329,7 +343,8 @@ function start(chatId, { yangila } = {}, taymer = true) {
 function agentNomi(kalit) {
   if (!kalit) return null;
   const d = oqi('agentlar.json', {});
-  const a = Object.values(d || {}).find((x) => x && x.kalit && x.kalit === kalit);
+  const teng = (a, b) => { const A = Buffer.from(String(a)); const B = Buffer.from(String(b)); return A.length === B.length && crypto.timingSafeEqual(A, B); };
+  const a = Object.values(d || {}).find((x) => x && x.kalit && teng(x.kalit, kalit));
   return a ? a.nomi || 'bot' : null;
 }
 

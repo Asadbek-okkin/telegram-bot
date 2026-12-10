@@ -128,6 +128,42 @@ test('guruhda «eslab qol» guruh-topshiriq orqali daftarga tushadi va suhbat ko
   assert.match(tizim, /kroy fayllari juma kuni arxivlanadi/);
 });
 
+// ---------------------------------------------------------------- 🔍 «kamchiliklarni tekshir» tuzatishlari
+test('maxfiy filtri oddiy so\'zlarni ushlamaydi, karta raqamini ushlaydi', () => {
+  yangiPapka();
+  bilim.eslabQol(xabar('eslab qol: oylik hisobot har oyning 1-sanasida topshiriladi', { id: 71, first_name: 'Ali' }));
+  bilim.eslabQol(xabar('eslab qol: eshik kaliti qorovulda turadi', { id: 72, first_name: 'Vali' }));
+  bilim.eslabQol(xabar('eslab qol: pulni 8600 1234 5678 9012 ga o\'tkazing', { id: 73, first_name: 'Soli' }));
+  const m = bilim.royxat().map((x) => x.matn).join(' | ');
+  assert.match(m, /oylik hisobot/);
+  assert.match(m, /kaliti qorovulda/);
+  assert.doesNotMatch(m, /8600/);
+});
+
+test('egasining «eslab qol»i maxfiy bo\'lsa jim yo\'qolmaydi - sababi aytiladi', () => {
+  yangiPapka();
+  bilim.eslabQol(xabar('eslab qol: wifi parol 12345678', { id: 313364362, first_name: 'Asadbek' }));
+  assert.strictEqual(bilim.royxat().length, 0);
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && x[1] === '313364362' && /maxfiy/i.test(x[2])));
+});
+
+test('bir odam «eslab qol» bilan daftarni to\'ldirib tashlay olmaydi (10 daqiqada 5 ta)', () => {
+  yangiPapka();
+  for (let i = 0; i < 8; i++) bilim.eslabQol(xabar(`eslab qol: ${['olma', 'nok', 'uzum', 'anor', 'behi', 'shaftoli', 'gilos', 'olcha'][i]} omborda saqlanadi`, { id: 74, first_name: 'Toshmat' }));
+  assert.strictEqual(bilim.royxat('kutilmoqda').length, 5);
+});
+
+test('AI javobidagi soxta «@Claude» tegi olib tashlanadi (bunday foydalanuvchi yo\'q)', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  stub('miya.js', { fikrla: async () => '@Claude, qalay, ishlar yaxshimi?' });
+  await gt.handleGroupMessage(xabar('@claude_asadbek_bot salom', { id: 75, first_name: 'Sardor' }));
+  stub('miya.js', { fikrla: async () => miyaJavob });
+  const s = yuborilgan.filter((x) => x[0] === 'send').pop();
+  assert.ok(s && /qalay/.test(s[2]));
+  assert.doesNotMatch(s[2], /@Claude\b/);
+});
+
 // ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
 test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
   yangiPapka();
