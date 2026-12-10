@@ -13,7 +13,7 @@ const MATN = `❓ Claude Asadbek — nimalar qila olaman
 🏛 Majlis — botlar jamoasi bilan kengash
 📚 Bilimlar — jamoa bilim daftari: «eslab qol: …», tasdiqlash, yangi funksiya qurish
 🔄 Botni yangilash — GitHub'dagi yangi versiyani o'rnatish
-🗂 G'oyalar va kanal — g'oyalar ombori, autoposting, kalit so'zlar
+💡 G'oyalar — g'oya yozish va g'oyalar ombori
 
 ⏰ Xodimga topshiriq (guruhda): xodim xabariga reply qilib «/topshiriq ish 15:00» — teg bilan chiqadi, xodim ✅ bosadi;
 muddat o'tsa guruhda eslataman va sizga aytaman. Ochiqlari: /topshiriqlar

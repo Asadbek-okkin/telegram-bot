@@ -75,8 +75,10 @@ function ideasArchiveReport() {
   return `G'oyalar ombori${skippedTxt} (✓ = Claude Code ko'rib chiqgan):\n` + lines.join('\n');
 }
 
-// G'oyalar va kanal tugmalari bitta "🗂" tugmasi ichida (asosiy klaviatura ixcham bo'lsin)
-const BOSHQA_TUGMA = "🗂 G'oyalar va kanal";
+// G'oyalar tugmalari bitta tugma ichida (asosiy klaviatura ixcham bo'lsin).
+// Kanal tugmalari (Autoposting, Kalit so'zlar, Guruhlar) yashirildi - kanal hozircha ishlatilmayapti.
+const BOSHQA_TUGMA = "💡 G'oyalar";
+const ESKI_BOSHQA_TUGMA = "🗂 G'oyalar va kanal"; // eski klaviaturasi qolgan Telegram uchun
 const ORQAGA_TUGMA = '⬅️ Orqaga';
 
 function mainKeyboard() {
@@ -114,8 +116,6 @@ function boshqaKeyboard() {
   return {
     keyboard: [
       ["💡 G'oya yozaman", "📋 G'oyalar ombori"],
-      ['⏰ Autoposting', "🔑 Kalit so'zlar"],
-      ['👁 Guruhlar'],
       [ORQAGA_TUGMA],
     ],
     resize_keyboard: true,
@@ -299,7 +299,8 @@ async function handleText(text) {
       await tg.sendMessage(CHAT_ID, ideasArchiveReport());
       return;
     case BOSHQA_TUGMA:
-      await tg.sendMessage(CHAT_ID, "🗂 G'oyalar va kanal", { reply_markup: boshqaKeyboard() });
+    case ESKI_BOSHQA_TUGMA:
+      await tg.sendMessage(CHAT_ID, "💡 G'oyalar — yangi g'oya yozing yoki omborni ko'ring", { reply_markup: boshqaKeyboard() });
       return;
     case ORQAGA_TUGMA:
       await tg.sendMessage(CHAT_ID, 'Asosiy menyu', { reply_markup: mainKeyboard() });
