@@ -1175,6 +1175,53 @@ def funksiya_fonda(b):
             time.sleep(10)
 
 
+# ------------------------------------------------------------------ 🌅 Ertalabki xulosa (server 08:00 da so'raydi)
+KAMERA_HOLAT = r"D:\kamera-nazorat\holat.json"
+OFIS_NOMLAR = r"D:\ishxona-tarmoq\chiqish\nomlar.txt"  # IP Connect: IP|Nom|MAC
+
+
+def ertalabki_xulosa():
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    natija = {"ok": True}
+    try:
+        h = json.load(open(KAMERA_HOLAT, encoding="utf-8"))
+        kanal, nomlar = h.get("kanal", {}), h.get("nomlar", {})
+        natija["kameralar"] = {
+            "jami": len(kanal),
+            "ochiq": [nomlar.get(k) or f"kanal {k}" for k, v in sorted(kanal.items(), key=lambda x: int(x[0]))
+                      if not v.get("online")],
+        }
+    except Exception:
+        natija["kameralar"] = {"jami": 0, "ochiq": []}
+    ofis = []
+    try:
+        for q in open(OFIS_NOMLAR, encoding="utf-8-sig"):
+            q = q.strip()
+            if q and not q.startswith("#") and q.count("|") >= 1:
+                ip, nom = q.split("|")[:2]
+                ofis.append((ip.strip(), nom.strip()))
+    except OSError:
+        pass
+
+    def yoniqmi(ip):
+        try:
+            p = subprocess.run(["ping", "-n", "1", "-w", "800", ip], capture_output=True, text=True,
+                               encoding="cp866", errors="replace", timeout=5, creationflags=NO_WINDOW)
+            return p.returncode == 0 and "TTL=" in p.stdout.upper()
+        except Exception:
+            return False
+
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        holat = list(ex.map(lambda x: yoniqmi(x[0]), ofis))
+    natija["kompyuterlar"] = {
+        "jami": len(ofis),
+        "yoniq": [n for (_, n), y in zip(ofis, holat) if y],
+        "ochiq": [n for (_, n), y in zip(ofis, holat) if not y],
+    }
+    return natija
+
+
 def vs_tsikl():
     """POST /vs-kut long-poll: "🧩 VS Code" tugmasidan buyruq kelsa - sessiyani ochadi."""
     kutish = 5
@@ -1201,6 +1248,8 @@ def vs_tsikl():
         try:
             if amal == "bot":
                 r = kompyuter_bot_amal(str(b.get("nom", "")), str(b.get("qil", "")))
+            elif amal == "xulosa":  # 🌅 ertalabki xulosa: kameralar, ofis kompyuterlari, CNC
+                r = ertalabki_xulosa()
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
             elif amal == "qayta_yukla":  # 🔁 kompyuterni qayta yuklash (Windows'ga kirgan foydalanuvchi nomidan)

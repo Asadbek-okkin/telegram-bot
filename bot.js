@@ -269,6 +269,7 @@ async function handleText(text) {
   if (await kompyuter.handleText(CHAT_ID, text)) return;
   if (await claudeSessiya.handleText(CHAT_ID, text)) return;
   if (await statistika.handleText(CHAT_ID, text)) return; // 📊 Statistika (moderatorniki o'rniga)
+  if (await require('./xulosa').handleText(CHAT_ID, text)) return; // 🌅 /xulosa
   if (await botlar.handleText(CHAT_ID, text)) return; // 🛡 Botlar
   if (await require('./claude-limit').handleText(CHAT_ID, text)) return; // 📊 /limit - Claude limiti
   if (await agentlar.handleText(CHAT_ID, text)) return; // 🏛 Majlis, /bot_qosh, /jamoa
@@ -372,6 +373,7 @@ async function pollLoop() {
   require('./klaviatura-xizmat').start(CHAT_ID); // ⌨️ 4 kunlik reja: yangi so'zlar va fikrlar hisoboti
   require('./bilim').start(CHAT_ID, { yangila: handleSelfUpdate }); // 📚 kunlik o'rganish + hisobot, 🛠 funksiya navbati
   require('./zaxira').start(CHAT_ID); // 🛟 har kecha 03:00 da data/*.json zaxirasi egasiga
+  require('./xulosa').start(); // 🌅 har kuni 08:00 da ertalabki xulosa (/xulosa - istalgan vaqtda)
   let offset = getOffset();
   // eslint-disable-next-line no-constant-condition
   while (true) {
