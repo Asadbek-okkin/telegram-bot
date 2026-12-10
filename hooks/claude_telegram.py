@@ -1326,6 +1326,8 @@ def vs_tsikl():
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
             elif amal in ("ovozli", "xabar"):  # 🎙 ovozli xabar / 💬 shaxsiy xabar - akkaunt nomidan
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur=amal)
+            elif amal == "bc":  # 🏭 Boshqa Connect - yopish / ochish (foydalanuvchi sessiyasida)
+                r = boshqa_connect(str(b.get("qil", "")))
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
             elif amal == "qayta_yukla":  # 🔁 kompyuterni qayta yuklash (Windows'ga kirgan foydalanuvchi nomidan)
@@ -1348,6 +1350,37 @@ def vs_tsikl():
             post("/vs-natija", {"id": b.get("id"), **r}, timeout=15)
         except Exception:
             pass
+
+
+BC_EXE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "boshqa-connect", "Boshqa Connect.exe")
+
+
+def bc_ishlayaptimi():
+    import subprocess
+    out = subprocess.run(["tasklist", "/fi", "imagename eq Boshqa Connect.exe", "/nh"], capture_output=True,
+                         timeout=20, creationflags=0x08000000).stdout.decode("cp866", "ignore")
+    return "boshqa connect.exe" in out.lower()
+
+
+def boshqa_connect(qil):
+    """🏭 Boshqa Connect (Electron) - botdagi tugma bilan yopiladi / ochiladi."""
+    import subprocess
+    if qil == "yop":
+        subprocess.run(["taskkill", "/f", "/im", "Boshqa Connect.exe"], capture_output=True, timeout=30,
+                       creationflags=0x08000000)
+        time.sleep(1.5)
+        ok = not bc_ishlayaptimi()
+        return {"ok": ok, "xato": "" if ok else "yopilmadi"}
+    if qil == "och":
+        if not os.path.exists(BC_EXE):
+            return {"ok": False, "xato": "dastur topilmadi"}
+        subprocess.Popen([BC_EXE], cwd=os.path.dirname(BC_EXE), creationflags=0x00000008)  # DETACHED_PROCESS
+        for _ in range(10):
+            time.sleep(1)
+            if bc_ishlayaptimi():
+                return {"ok": True}
+        return {"ok": False, "xato": "ishga tushmadi"}
+    return {"ok": False, "xato": f"noma'lum: {qil}"}
 
 
 def xotira_holati():
@@ -1408,6 +1441,7 @@ def rejim_kuzat():
             pass
         try:
             data["xotira"] = xotira_holati()
+            data["bc"] = bc_ishlayaptimi()
         except Exception:
             pass
         limit_yangila()  # har 10 daqiqada hooks/claude_limit.py (siz ruxsat bergan skript) limit.json ni yangilaydi

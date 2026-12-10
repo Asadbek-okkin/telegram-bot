@@ -21,6 +21,7 @@ const BUYRUQ_MUDDAT_MS = 60 * 1000;
 
 let CHAT_ID = null;
 let pc = null; // agentning oxirgi holati
+let bcIshlayapti = null; // 🏭 Boshqa Connect ochiqmi (kuzatuvchidan); null - hali ma'lum emas
 let oxirgiAloqa = 0;
 const kutayotganlar = new Set(); // ushlab turilgan agent so'rovlari: {res, timer}
 let navbat = null; // {id, amal, kechikish, chatId, msgId, vaqt}
@@ -105,6 +106,11 @@ function holatTugmalari() {
     : [];
   const dasturQatorlari = [];
   for (let i = 0; i < dasturlar.length; i += 2) dasturQatorlari.push(dasturlar.slice(i, i + 2));
+  if (bcIshlayapti !== null) { // 🏭 Boshqa Connect (holatini kuzatuvchi yuboradi)
+    dasturQatorlari.push([bcIshlayapti
+      ? { text: '🟢 Boshqa Connect — yopish', callback_data: 'pc:bc:yop' }
+      : { text: '⚪ Boshqa Connect — ochish', callback_data: 'pc:bc:och' }]);
+  }
   const quvvat = pc.ochirish
     ? [{ text: "✖ O'chirish/qayta yuklashni bekor qilish", callback_data: 'pc:bekor' }]
     : [ // kompyuter yoniq — «⚡ Yoqish» tugmasi bu yerda keraksiz edi
@@ -393,6 +399,15 @@ async function handleCallback(cq) {
     } else {
       buyruqYubor({ amal: 'qayta', kechikish, chatId, msgId });
     }
+  } else if (data === 'pc:bc:yop' || data === 'pc:bc:och') {
+    // 🏭 Boshqa Connect - foydalanuvchi sessiyasidagi kuzatuvchi orqali yopiladi/ochiladi
+    const qil = data.endsWith('yop') ? 'yop' : 'och';
+    await tg.answerCallbackQuery(cq.id, { text: 'Buyruq yuborildi' });
+    await tahrir(`⏳ Boshqa Connect: ${qil === 'yop' ? 'yopilmoqda' : 'ochilmoqda'}...`);
+    const r = await claudeSessiya.kuzatuvchigaBuyruq({ amal: 'bc', qil }, 30000);
+    if (r && r.ok) bcIshlayapti = qil === 'och';
+    await tahrir((r && r.ok ? `✅ Boshqa Connect ${qil === 'yop' ? 'yopildi' : 'ochildi'}\n\n`
+      : `⚠️ Boshqa Connect: ${(r && r.xato) || "kompyuter javob bermadi"}\n\n`) + holatMatni(), holatTugmalari());
   } else if (data.startsWith('pc:d:')) {
     if (!yoniqmi()) {
       await tg.answerCallbackQuery(cq.id, { text: "Kompyuter o'chiq" });
@@ -490,4 +505,5 @@ function startKuzatuv(chatId) {
   }, OCHIQ_CHEGARA_MS);
 }
 
-module.exports = { KEYBOARD_ROWS, handleText, handleCallback, startKuzatuv, holatMatni };
+module.exports = { KEYBOARD_ROWS, handleText, handleCallback, startKuzatuv, holatMatni,
+  bcHolat: (x) => { bcIshlayapti = !!x; } };
