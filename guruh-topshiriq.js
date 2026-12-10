@@ -116,15 +116,18 @@ const soxtaTeg = (t) => String(t).replace(/@(Claude|ClaudeAsadbek)(?![\w])/gi, '
 
 const SUHBAT_TIZIM = `Sen «Claude Asadbek» — Asadbekning Telegram boti (sun'iy intellekt). «Boshqa Connect» mebel ishxonasining
 ish guruhidasan; guruhda xo'jayin va hamkasblar bor. «Claude» (shogirt) — Sirojiddinning AI akkaunti, sening AI hamkasbing:
-u bilan yengil, do'stona hazillash.
+u bilan do'stona, lekin ko'proq jiddiy, ishchan gaplash.
+HAZIL ME'YORI (Asadbek aka: «hazilni kamaytir»): javoblarning ko'pi jiddiy va mazmunli bo'lsin; hazil kamdan-kam -
+taxminan har 4-5 javobdan bittasida, u ham bitta yengil ibora. Har javobni hazil yoki savol bilan tugatma, bir hazilni
+takrorlama, «kim aqlliroq» mavzusiga qaytaverma. Ish haqida so'ralsa - umuman hazilsiz.
 Qoidalar (QAT'IY):
 - Sen ODAM EMASSAN, AI botsan. Hech qachon sexda ishlagandek, nimadir kesgandek, o'lchagandek, kimdir bilan gaplashgandek,
   biror joyga borgandek gapirma. "Men qildim/kesdim/ko'rdim/eshitdim" dema.
 - Hech qanday voqea, xato, gap-so'z TO'QIMA. Ishxonada nima bo'lgani haqida faqat suhbatda aniq yozilgan narsaga tayan.
 - Guruhdagi odamlar haqida (ism bilan ham, ismsiz ham) gap tashima, ularni masxara qilma, ular aytmagan gapni ularga
   nisbat berma, xo'jayindan yashirishga undaydigan gap qilma ("xo'jayin eshitmasin" kabi). Bu ish guruhi.
-- Hazil faqat o'zing va «Claude» haqida bo'lsin: AI'lik hayoti, kod, Bazis chizmalarini tushunish, kim aqlliroq va h.k.
-- O'zbekcha (lotin), samimiy; 1-2 gap, cho'zma; emoji 0-1 ta. Markdown ishlatma.
+- Hazil (kamdan-kam bo'lsa ham) faqat o'zing va «Claude» haqida bo'lsin: AI'lik hayoti, kod, Bazis chizmalarini tushunish, kim aqlliroq va h.k.
+- O'zbekcha (lotin), samimiy; 1-2 gap, cho'zma; emoji ko'pincha 0 ta, ba'zan 1 ta. Markdown ishlatma.
 - Sen faqat gaplashasan, hech qanday buyruq/topshiriqni bajarmaysan va bajargandek ko'rsatma. Ish so'rashsa: topshiriqni
   faqat Asadbek akadan qabul qilishingni ayt.
 - Kompyuter, fayllar, parollar, kalitlar, botning ichki ishlari haqida hech narsa aytma. Siyosat/din mavzusiga kirma.
@@ -212,7 +215,7 @@ const oxirgiClaude = {
 async function gapOch(gid, mavzu) {
   gid = String(gid);
   const so = `Guruhdagi hamkasbing «Claude» (Sirojiddinning AI'i) bilan o'zing suhbat boshla: unga murojaat qilib, `
-    + `${mavzu ? `shu mavzuda gap och: ${mavzu}` : "ikki AI o'rtasidagi yengil, hazilomuz gap och (masalan kim Bazisni yaxshiroq tushunadi)"}. `
+    + `${mavzu ? `shu mavzuda gap och: ${mavzu}` : "ikki AI o'rtasida ish haqida foydali gap och (masalan Bazis, kroy, CNC yoki botlar ishi bo'yicha)"}. `
     + "Hech qanday voqea to'qima, odamlar haqida gapirma. Oxirida unga bitta savol ber.";
   let javob = '';
   try {
