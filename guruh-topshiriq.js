@@ -103,7 +103,7 @@ async function handleGroupMessage(message) {
   // 🗑 botning guruhdagi xabariga reply qilib «o'chir» deyilsa - o'sha xabar va buyruqning o'zi o'chiriladi
   const rp = message.reply_to_message;
   if (rp && rp.from && rp.from.is_bot && String(rp.from.username || '').toLowerCase() === (await username()).toLowerCase()
-    && /^\s*(\/?o['‘’`ʻ]?chir|\/?ochir|\/del|delete|удали(ть)?)\b/i.test(String(message.text || ''))) {
+    && /^\s*(\/?o['‘’`ʻ]?chir|\/del|delete|удали)/i.test(String(message.text || ''))) {
     const r1 = await tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: rp.message_id }).catch(() => null);
     await tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => null);
     if (!r1 || !r1.ok) await tg.sendMessage(CHAT_ID, `🗑 «${message.chat.title || 'guruh'}»dagi xabarni o'chirib bo'lmadi: ${(r1 && r1.description) || 'xato'} (botda «xabarlarni o'chirish» huquqi bormi?)`);
