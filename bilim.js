@@ -300,6 +300,38 @@ function start(chatId, { yangila } = {}) {
   setInterval(() => { vaqtTekshir().catch((e) => console.error('bilim vaqt:', e.message)); navbatTekshir().catch(() => {}); }, 60 * 1000);
 }
 
+// ---------------------------------------------------------------- 🔌 botlar va Claude Code eshiklari
+// POST …/bilim-qosh {matn, tur} -> {ok}   ;   POST …/bilimlar -> {bilimlar: [{matn, tur}]}
+// Ruxsat: X-Kalit (kompyuter kaliti - Claude Code) yoki X-Agent-Kalit (data/agentlar.json dagi jamoa boti kaliti)
+function agentNomi(kalit) {
+  if (!kalit) return null;
+  const d = oqi('agentlar.json', {});
+  const a = Object.values(d || {}).find((x) => x && x.kalit && x.kalit === kalit);
+  return a ? a.nomi || 'bot' : null;
+}
+
+function handleHttp(req, res, kalitTogri) {
+  if (req.method !== 'POST') return false;
+  const yol = String(req.url || '').split('?')[0].replace(/\/+$/, '');
+  const amal = yol.endsWith('/bilim-qosh') ? 'qosh' : yol.endsWith('/bilimlar') ? 'olish' : null;
+  if (!amal) return false;
+  const json = (kod, obj) => { res.writeHead(kod, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+  const h = req.headers || {};
+  const manba = kalitTogri(h['x-kalit']) ? 'claude-code' : agentNomi(h['x-agent-kalit']);
+  if (!manba) { json(403, { ok: false }); return true; }
+  let s = '';
+  req.on('data', (c) => { s += c; if (s.length > 20000) req.destroy(); });
+  req.on('end', () => {
+    let b = {};
+    try { b = JSON.parse(s || '{}'); } catch {}
+    if (amal === 'olish') return json(200, { bilimlar: royxat('saqlangan').map((x) => ({ matn: x.matn, tur: x.tur })) });
+    if (!b.matn || MAXFIY.test(String(b.matn))) return json(400, { ok: false, xato: "matn yo'q yoki maxfiy" });
+    const r = qosh({ matn: b.matn, tur: b.tur, manba });
+    return json(200, { ok: true, yangi: r.yangi, id: r.id });
+  });
+  return true;
+}
+
 // 🛠 Task 5 da to'ldiriladi
 async function funksiyaQosh(cq) {
   await tg().answerCallbackQuery(cq.id, { text: '🛠 Tez orada' });
@@ -315,4 +347,4 @@ function _sinov(papka) {
 
 bufer = oqi('bilim-bufer.json', {});
 
-module.exports = { TUGMA, qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, sozlama, hisobot, handleText, handleCallback, vaqtTekshir, start, _sinov };
+module.exports = { TUGMA, qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, sozlama, hisobot, handleText, handleCallback, handleHttp, vaqtTekshir, start, _sinov };

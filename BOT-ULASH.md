@@ -49,3 +49,21 @@ Tayyor. Tekshirish: shaxsiy chatda `/jamoa` — bot 🟢 ulangan bo'lishi kerak.
 Har bir bot GitHub'dagi yangi versiyani 10 daqiqada bir tekshiradi va adminiga «🆕 Yangi versiya chiqdi — yangilang!»
 xabarini «🔄 Yangilash» tugmasi bilan yuboradi. Serverdagi git'siz botlar (BazisUsta, GPS) uchun xabarni Claude Asadbek
 yuboradi (`/usr/local/sbin/bot-yangila`). Yangi bot ulasangiz — unga ham shu xabarni qo'shing.
+
+## 📚 Bilim daftari: o'rganish va o'rgatish
+
+Jamoa umumiy bilim daftariga ega. Asadbek tasdiqlagan bilimlar vazifa bilan birga keladi
+(`kontekst` boshida «📚 Jamoa bilimlari», alohida `bilimlar` maydonida ham) — bot ularni hisobga olsin.
+
+Bot o'zi o'rgangan narsani daftarga yuborishi mumkin (Asadbek tasdiqlagach hammaga tarqaladi):
+
+```
+POST https://inok.uz/claude-pc/bilim-qosh   sarlavha: X-Agent-Kalit: <kalit>
+so'rov:  {"matn": "bitta qisqa gap", "tur": "bilim" | "odat" | "funksiya"}
+javob:   {"ok": true, "yangi": true, "id": "..."}
+
+POST https://inok.uz/claude-pc/bilimlar     sarlavha: X-Agent-Kalit: <kalit>
+javob:   {"bilimlar": [{"matn": "...", "tur": "..."}]}     (faqat tasdiqlanganlar)
+```
+
+Parol, kalit, telefon raqami, pul haqidagi matnlar qabul qilinmaydi.

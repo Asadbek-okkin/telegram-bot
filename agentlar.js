@@ -132,7 +132,8 @@ async function bajar(guruh, buyruq, botlarHolati) {
         natija = { ok: true, matn: await claudeQadam(q.vazifa, kontekst, guruh, qosh) };
       } else if (a.url) {
         await tg.sendMessage(guruh, `📤 ${a.belgi || '🤖'} ${a.nomi}, sizga vazifa: ${q.vazifa}`);
-        natija = await soRov(a.url, 'POST', { vazifa: q.vazifa, kontekst, guruh }, a.kalit);
+        const bilimlar = require('./bilim').kontekst(); // 📚 tasdiqlangan jamoa bilimlari - bot kodini o'zgartirmasdan o'rganadi
+        natija = await soRov(a.url, 'POST', { vazifa: q.vazifa, kontekst: bilimlar ? `📚 Jamoa bilimlari:\n${bilimlar}\n\n${kontekst || ''}` : kontekst, guruh, bilimlar }, a.kalit);
       } else {
         natija = { ok: false, xato: 'hali jamoaga ulanmagan' };
       }

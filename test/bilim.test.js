@@ -184,6 +184,56 @@ test('kunlik hisobot belgilangan vaqtda bir marta, kutilayotgan bo\'lmasa yubori
   assert.strictEqual(yuborilgan.filter((x) => x[0] === 'send').length, 1);
 });
 
+// ---------------------------------------------------------------- Task 4: botlar va Claude Code eshiklari
+const { Readable } = require('stream');
+function soRov(url, body, headers = {}) {
+  return new Promise((resolve) => {
+    const req = Readable.from([JSON.stringify(body)]);
+    req.method = 'POST'; req.url = url; req.headers = headers;
+    const res = { kod: 0, writeHead(k) { this.kod = k; }, end(b) { resolve({ kod: this.kod, body: b ? JSON.parse(b) : null }); } };
+    const tutdi = bilim.handleHttp(req, res, (k) => k === 'pc-kalit');
+    if (!tutdi) resolve(null);
+  });
+}
+
+test('kalitsiz /bilim-qosh 403', async () => {
+  yangiPapka();
+  const r = await soRov('/claude-pc/bilim-qosh', { matn: 'x', tur: 'bilim' });
+  assert.strictEqual(r.kod, 403);
+  assert.strictEqual(bilim.royxat().length, 0);
+});
+
+test('X-Kalit bilan Claude Code bilim yuboradi - kutilmoqda, manba claude-code', async () => {
+  yangiPapka();
+  const r = await soRov('/claude-pc/bilim-qosh', { matn: 'Botda yangi /bilimlar buyrug\'i bor', tur: 'funksiya' }, { 'x-kalit': 'pc-kalit' });
+  assert.strictEqual(r.kod, 200);
+  const y = bilim.royxat('kutilmoqda')[0];
+  assert.strictEqual(y.manba, 'claude-code');
+  assert.strictEqual(y.tur, 'funksiya');
+});
+
+test('X-Agent-Kalit bilan jamoa boti yuboradi, manba - bot nomi', async () => {
+  const d = yangiPapka();
+  fs.writeFileSync(path.join(d, 'agentlar.json'), JSON.stringify({ avtobot: { nomi: 'Avtobot', kalit: 'av-kalit' } }));
+  const r = await soRov('/claude-pc/bilim-qosh', { matn: 'Mijozlar ko\'pincha narxni so\'raydi', tur: 'bilim' }, { 'x-agent-kalit': 'av-kalit' });
+  assert.strictEqual(r.kod, 200);
+  assert.strictEqual(bilim.royxat('kutilmoqda')[0].manba, 'Avtobot');
+});
+
+test('/bilimlar faqat saqlanganlarni qaytaradi', async () => {
+  yangiPapka();
+  const a = bilim.qosh({ matn: 'Saqlangan qoida', tur: 'bilim', manba: 'guruh' });
+  bilim.qosh({ matn: 'Kutilayotgan gap', tur: 'bilim', manba: 'guruh' });
+  bilim.holatQoy(a.id, 'saqlangan');
+  const r = await soRov('/claude-pc/bilimlar', {}, { 'x-kalit': 'pc-kalit' });
+  assert.deepStrictEqual(r.body.bilimlar.map((x) => x.matn), ['Saqlangan qoida']);
+});
+
+test('boshqa yo\'llarni ushlamaydi', async () => {
+  yangiPapka();
+  assert.strictEqual(await soRov('/claude-pc/holat', {}, { 'x-kalit': 'pc-kalit' }), null);
+});
+
 test('daftar diskdan qayta o\'qiladi (bot qayta ishga tushsa)', () => {
   const d = yangiPapka();
   bilim.qosh({ matn: 'Smeta har juma yangilanadi', tur: 'bilim', manba: 'guruh' });
