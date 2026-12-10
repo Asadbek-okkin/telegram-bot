@@ -85,7 +85,8 @@ function mainKeyboard() {
       [...kompyuter.KEYBOARD_ROWS[0], '🛡 Botlar'],
       [...claudeSessiya.KEYBOARD_ROWS[0], require('./guruh-topshiriq').TUGMA],
       ['📊 Statistika', '🔄 Botni yangilash'],
-      ['🏛 Majlis', BOSHQA_TUGMA],
+      ['🏛 Majlis', require('./bilim').TUGMA],
+      [BOSHQA_TUGMA],
     ],
     resize_keyboard: true,
     is_persistent: true, // kompyuterdagi Telegram'da ham tugmalar yig'ilib yo'qolib qolmasin
@@ -275,6 +276,7 @@ async function handleText(text) {
   if (await require('./klaviatura').handleText(CHAT_ID, text)) return; // ⌨️ Sof Özbek klaviatura APK
   if (await require('./klaviatura-xizmat').handleText(CHAT_ID, text)) return; // ⌨️ /klaviatura_hisobot, /lugat_ochir
   if (await require('./guruh-topshiriq').handleText(CHAT_ID, text)) return; // 👋 /tanishtir - guruhlarga o'zini tanishtirish
+  if (await require('./bilim').handleText(CHAT_ID, text)) return; // 📚 Bilimlar, /bilim_vaqt
   if (await moderator.handleText(text)) return;
   switch (text) {
     case "💡 G'oya yozaman":
@@ -368,6 +370,7 @@ async function pollLoop() {
   agentlar.start(CHAT_ID, botlar.guruhniOl, botlar.guruhHolati); // 🏛 kunlik majlis
   require('./klaviatura').start(CHAT_ID); // ⌨️ klaviatura yangi versiyasini obunachilarga yuboradi
   require('./klaviatura-xizmat').start(CHAT_ID); // ⌨️ 4 kunlik reja: yangi so'zlar va fikrlar hisoboti
+  require('./bilim').start(CHAT_ID, { yangila: handleSelfUpdate }); // 📚 kunlik o'rganish + hisobot, 🛠 funksiya navbati
   let offset = getOffset();
   // eslint-disable-next-line no-constant-condition
   while (true) {
@@ -380,6 +383,7 @@ async function pollLoop() {
           if (update.callback_query) {
             const cq = update.callback_query;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./guruh-topshiriq').handleCallback(cq))) continue; // 👋 /tanishtir tugmalari
+            if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./bilim').handleCallback(cq))) continue; // 📚 bilim tasdig'i
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSavol.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSessiya.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await statistika.handleCallback(cq))) continue;

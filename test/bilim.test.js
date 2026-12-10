@@ -128,6 +128,62 @@ test('guruhda «eslab qol» guruh-topshiriq orqali daftarga tushadi va suhbat ko
   assert.match(tizim, /kroy fayllari juma kuni arxivlanadi/);
 });
 
+// ---------------------------------------------------------------- Task 3: hisobot, tugmalar, vaqt
+const EGA = '313364362';
+const oxirgiYuborilgan = () => yuborilgan.filter((x) => x[0] === 'send' || x[0] === 'edit').pop();
+const tugmalar = (y) => JSON.stringify((y[3] && y[3].reply_markup) || {});
+
+test('«📚 Bilimlar» tugmasi kutilayotganlarni ✅/❌ bilan, funksiyaga 🛠 bilan ko\'rsatadi', async () => {
+  yangiPapka();
+  const a = bilim.qosh({ matn: 'Smeta juma kuni yangilanadi', tur: 'bilim', manba: 'guruh' });
+  const f = bilim.qosh({ matn: 'Bot kunlik kesim hisobotini yuborsin', tur: 'funksiya', manba: 'guruh' });
+  assert.strictEqual(await bilim.handleText(EGA, bilim.TUGMA), true);
+  const y = oxirgiYuborilgan();
+  assert.match(y[2], /Smeta juma kuni yangilanadi/);
+  const t = tugmalar(y);
+  assert.match(t, new RegExp(`bl:ok:${a.id}`));
+  assert.match(t, new RegExp(`bl:yoq:${a.id}`));
+  assert.match(t, new RegExp(`bl:qosh:${f.id}`));
+  assert.doesNotMatch(t, new RegExp(`bl:qosh:${a.id}`));
+  assert.match(t, /bl:hozir/);
+  assert.match(t, /20:00/);
+});
+
+test('/bilim_vaqt vaqtni o\'zgartiradi, off o\'chiradi, noto\'g\'ri vaqt rad etiladi', async () => {
+  yangiPapka();
+  await bilim.handleText(EGA, '/bilim_vaqt 18:30');
+  assert.strictEqual(bilim.sozlama().vaqt, '18:30');
+  await bilim.handleText(EGA, '/bilim_vaqt 25:99');
+  assert.strictEqual(bilim.sozlama().vaqt, '18:30');
+  await bilim.handleText(EGA, '/bilim_vaqt off');
+  assert.strictEqual(bilim.sozlama().vaqt, null);
+});
+
+test('✅ bosilsa saqlanadi, ❌ bosilsa rad etiladi', async () => {
+  yangiPapka();
+  const a = bilim.qosh({ matn: 'Kroy fayli PDF bo\'ladi', tur: 'bilim', manba: 'guruh' });
+  const b = bilim.qosh({ matn: 'Tushlik 12:00 da', tur: 'odat', manba: 'guruh' });
+  const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 7, chat: { id: Number(EGA) } } });
+  assert.strictEqual(await cb(`bl:ok:${a.id}`), true);
+  await cb(`bl:yoq:${b.id}`);
+  assert.strictEqual(bilim.royxat('saqlangan').length, 1);
+  assert.strictEqual(bilim.royxat('rad').length, 1);
+});
+
+test('kunlik hisobot belgilangan vaqtda bir marta, kutilayotgan bo\'lmasa yuborilmaydi', async () => {
+  yangiPapka();
+  await bilim.handleText(EGA, '/bilim_vaqt 18:30');
+  yuborilgan.length = 0;
+  const soat = new Date('2026-12-10T13:30:00Z'); // Toshkent 18:30
+  await bilim.vaqtTekshir(soat);
+  assert.strictEqual(yuborilgan.filter((x) => x[0] === 'send').length, 0); // kutilayotgan yo'q
+  bilim.qosh({ matn: 'Yangi qoida: zakaz raqami fayl nomida bo\'ladi', tur: 'bilim', manba: 'guruh' });
+  const ertasi = new Date('2026-12-11T13:30:00Z');
+  await bilim.vaqtTekshir(ertasi);
+  await bilim.vaqtTekshir(ertasi);
+  assert.strictEqual(yuborilgan.filter((x) => x[0] === 'send').length, 1);
+});
+
 test('daftar diskdan qayta o\'qiladi (bot qayta ishga tushsa)', () => {
   const d = yangiPapka();
   bilim.qosh({ matn: 'Smeta har juma yangilanadi', tur: 'bilim', manba: 'guruh' });

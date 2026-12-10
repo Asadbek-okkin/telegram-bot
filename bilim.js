@@ -157,6 +157,156 @@ function eslabQol(message) {
   return true;
 }
 
+// ---------------------------------------------------------------- 📚 hisobot, tugmalar, vaqt
+const TUGMA = '📚 Bilimlar';
+const BELGI = { bilim: '💡', odat: '🔁', funksiya: '🛠' };
+const tg = () => require('./telegram-api');
+
+function sozlama() {
+  const s = oqi('bilim-sozlama.json', {});
+  return { vaqt: 'vaqt' in s ? s.vaqt : '20:00', oxirgiKun: s.oxirgiKun || null };
+}
+function sozlamaYoz(o) { yoz('bilim-sozlama.json', { ...sozlama(), ...o }); }
+
+function hisobot() {
+  const k = royxat('kutilmoqda').slice(-15);
+  const s = royxat('saqlangan').length;
+  const vaqt = sozlama().vaqt;
+  let matn = `📚 Bilim daftari\n\n`;
+  if (k.length) {
+    matn += `Tasdiq kutayotgan yangi bilimlar (${k.length}):\n\n`;
+    matn += k.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${x.matn}\n    — ${x.manba}${x.guruh ? `, «${x.guruh}»` : ''}`).join('\n\n');
+    matn += '\n\n✅ saqlash · ❌ rad etish · 🛠 botga qo\'shish (funksiya)';
+  } else {
+    matn += "Tasdiq kutayotgan yangi bilim yo'q.";
+  }
+  matn += `\n\n📦 Saqlangan bilimlar: ${s} ta\n🕗 Kunlik hisobot: ${vaqt || "o'chiq"}`;
+  const q = k.map((x, i) => {
+    const r = [{ text: `✅ ${i + 1}`, callback_data: `bl:ok:${x.id}` }, { text: `❌ ${i + 1}`, callback_data: `bl:yoq:${x.id}` }];
+    if (x.tur === 'funksiya') r.push({ text: `🛠 ${i + 1} botga qo'shish`, callback_data: `bl:qosh:${x.id}` });
+    return r;
+  });
+  q.push([{ text: "🔍 Hozir o'rgan", callback_data: 'bl:hozir' }, { text: `📋 Saqlanganlar (${s})`, callback_data: 'bl:royxat' }]);
+  q.push([{ text: `🕗 Vaqt: ${vaqt || "o'chiq"}`, callback_data: 'bl:vaqt' }]);
+  return { matn, tugma: { inline_keyboard: q } };
+}
+
+function vaqtTogri(t) {
+  const m = String(t).match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+}
+
+async function handleText(chatId, text) {
+  if (String(chatId) !== EGASI) return false;
+  const t = String(text || '').trim();
+  if (t === TUGMA || /^\/bilimlar(@\w+)?$/i.test(t)) {
+    const { matn, tugma } = hisobot();
+    await tg().sendMessage(EGASI, matn, { reply_markup: tugma });
+    return true;
+  }
+  const v = t.match(/^\/bilim_vaqt(?:@\w+)?\s*(.*)$/i);
+  if (v) {
+    const arg = v[1].trim().toLowerCase();
+    if (arg === 'off' || arg === "o'chir") {
+      sozlamaYoz({ vaqt: null });
+      await tg().sendMessage(EGASI, "🕗 Kunlik bilim hisoboti o'chirildi. Ko'rish: «📚 Bilimlar» tugmasi.");
+    } else if (vaqtTogri(arg)) {
+      sozlamaYoz({ vaqt: vaqtTogri(arg) });
+      await tg().sendMessage(EGASI, `🕗 Kunlik bilim hisoboti endi har kuni ${vaqtTogri(arg)} da keladi.`);
+    } else {
+      await tg().sendMessage(EGASI, "🕗 Vaqtni shunday yozing: /bilim_vaqt 18:30  (o'chirish: /bilim_vaqt off)");
+    }
+    return true;
+  }
+  return false;
+}
+
+async function handleCallback(cq) {
+  const data = cq.data || '';
+  if (!data.startsWith('bl:')) return false;
+  const [, amal, arg] = data.split(':');
+  const msgId = cq.message.message_id;
+  const javob = (t) => tg().answerCallbackQuery(cq.id, t ? { text: t } : undefined);
+  const yangila = async () => { const { matn, tugma } = hisobot(); await tg().editMessageText(EGASI, msgId, matn, { reply_markup: tugma }); };
+  if (amal === 'ok' || amal === 'yoq') {
+    const y = holatQoy(arg, amal === 'ok' ? 'saqlangan' : 'rad');
+    await javob(y ? (amal === 'ok' ? '✅ Saqlandi — botlar o\'rganadi' : '❌ Rad etildi') : 'Topilmadi');
+    await yangila();
+    return true;
+  }
+  if (amal === 'hozir') {
+    await javob("🔍 Guruhlar ko'rib chiqilmoqda…");
+    const n = await ajrat();
+    await yangila();
+    await tg().sendMessage(EGASI, n ? `🔍 ${n} ta yangi bilim topildi — yuqorida.` : "🔍 Yangi bilim topilmadi (guruhlarda yangi foydali gap bo'lmagan).");
+    return true;
+  }
+  if (amal === 'royxat') {
+    const s = royxat('saqlangan').slice(-20);
+    await javob();
+    await tg().editMessageText(EGASI, msgId, s.length ? `📋 Saqlangan bilimlar (${royxat('saqlangan').length}):\n\n${s.map((x, i) => `${i + 1}. ${BELGI[x.tur] || '💡'} ${x.matn}`).join('\n')}\n\n🗑 — o'chirish` : "📋 Hali saqlangan bilim yo'q.", {
+      reply_markup: { inline_keyboard: [...s.map((x, i) => [{ text: `🗑 ${i + 1}`, callback_data: `bl:ochir:${x.id}` }]), [{ text: '⬅️ Orqaga', callback_data: 'bl:bosh' }]] },
+    });
+    return true;
+  }
+  if (amal === 'ochir') {
+    holatQoy(arg, 'rad');
+    await javob("🗑 O'chirildi");
+    await yangila();
+    return true;
+  }
+  if (amal === 'bosh') { await javob(); await yangila(); return true; }
+  if (amal === 'vaqt') {
+    await javob();
+    const v = ['08:00', '13:00', '18:00', '20:00', '22:00'].map((x) => ({ text: x, callback_data: `bl:v:${x.replace(':', '')}` }));
+    await tg().editMessageText(EGASI, msgId, "🕗 Kunlik bilim hisoboti qachon kelsin?\n\nBoshqa vaqt: /bilim_vaqt 18:30", {
+      reply_markup: { inline_keyboard: [v.slice(0, 3), v.slice(3), [{ text: "🔕 O'chirish", callback_data: 'bl:v:off' }], [{ text: '⬅️ Orqaga', callback_data: 'bl:bosh' }]] },
+    });
+    return true;
+  }
+  if (amal === 'v') {
+    sozlamaYoz({ vaqt: arg === 'off' ? null : `${arg.slice(0, 2)}:${arg.slice(2)}` });
+    await javob(arg === 'off' ? "🔕 O'chirildi" : `🕗 ${arg.slice(0, 2)}:${arg.slice(2)}`);
+    await yangila();
+    return true;
+  }
+  if (amal === 'qosh') return funksiyaQosh(cq, arg);
+  await javob();
+  return true;
+}
+
+// Toshkent vaqti (UTC+5): {kun: 'YYYY-MM-DD', soat: 'HH:MM'}
+function toshkent(now) {
+  const s = new Date(now.getTime() + 5 * 3600 * 1000).toISOString();
+  return { kun: s.slice(0, 10), soat: s.slice(11, 16) };
+}
+
+// Har daqiqada: belgilangan vaqtda (o'chiq bo'lsa 20:00 da jim) guruhlardan o'rganadi va hisobot yuboradi
+async function vaqtTekshir(now = new Date()) {
+  const s = sozlama();
+  const { kun, soat } = toshkent(now);
+  if (soat < (s.vaqt || '20:00') || s.oxirgiKun === kun) return;
+  sozlamaYoz({ oxirgiKun: kun });
+  try { await ajrat(); } catch (e) { console.error('bilim kunlik ajrat:', e.message); }
+  if (s.vaqt && royxat('kutilmoqda').length) {
+    const { matn, tugma } = hisobot();
+    await tg().sendMessage(EGASI, `🗓 Kunlik hisobot\n\n${matn}`, { reply_markup: tugma });
+  }
+}
+
+let ishga = null;
+function start(chatId, { yangila } = {}) {
+  ishga = { yangila };
+  setInterval(() => { vaqtTekshir().catch((e) => console.error('bilim vaqt:', e.message)); navbatTekshir().catch(() => {}); }, 60 * 1000);
+}
+
+// 🛠 Task 5 da to'ldiriladi
+async function funksiyaQosh(cq) {
+  await tg().answerCallbackQuery(cq.id, { text: '🛠 Tez orada' });
+  return true;
+}
+async function navbatTekshir() {}
+
 function _sinov(papka) {
   PAPKA = papka;
   yukla();
@@ -165,4 +315,4 @@ function _sinov(papka) {
 
 bufer = oqi('bilim-bufer.json', {});
 
-module.exports = { qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, _sinov };
+module.exports = { TUGMA, qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, sozlama, hisobot, handleText, handleCallback, vaqtTekshir, start, _sinov };
