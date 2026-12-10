@@ -202,6 +202,7 @@ function hisobot() {
     if (x.tur === 'funksiya') r.push({ text: `🛠 ${i + 1} botga qo'shish`, callback_data: `bl:qosh:${x.id}` });
     return r;
   });
+  if (k.length > 1) q.push([{ text: `✅ Hammasini saqlash (${k.length})`, callback_data: 'bl:hammasi' }]);
   q.push([{ text: "🔍 Hozir o'rgan", callback_data: 'bl:hozir' }, { text: `📋 Saqlanganlar (${s})`, callback_data: 'bl:royxat' }]);
   q.push([{ text: `🕗 Vaqt: ${vaqt || "o'chiq"}`, callback_data: 'bl:vaqt' }]);
   return { matn, tugma: { inline_keyboard: q } };
@@ -247,6 +248,13 @@ async function handleCallback(cq) {
   if (amal === 'ok' || amal === 'yoq') {
     const y = holatQoy(arg, amal === 'ok' ? 'saqlangan' : 'rad');
     await javob(y ? (amal === 'ok' ? '✅ Saqlandi — botlar o\'rganadi' : '❌ Rad etildi') : 'Topilmadi');
+    await yangila();
+    return true;
+  }
+  if (amal === 'hammasi') {
+    const k = royxat('kutilmoqda');
+    k.forEach((x) => holatQoy(x.id, 'saqlangan'));
+    await javob(`✅ ${k.length} ta bilim saqlandi — botlar o'rganadi`);
     await yangila();
     return true;
   }

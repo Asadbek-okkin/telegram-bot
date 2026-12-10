@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const tg = require('./telegram-api');
 
-const FAYL = path.join(__dirname, 'data', 'claude-limit.json');
+const FAYL = process.env.CLAUDE_LIMIT_FAYL || path.join(__dirname, 'data', 'claude-limit.json');
 const TARIF = process.env.CLAUDE_TARIF || 'Claude Ultra';
 const CHEGARALAR = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]; // har 10% da ogohlantirish
 
@@ -39,7 +39,9 @@ function ustun(foiz) {
 }
 
 function oyna(nomi, w) {
-  if (!w || w.foiz === undefined) return `${nomi}: — (Anthropic hozircha ko'rsatmadi)`;
+  // five_hour = null: hozir faol 5 soatlik oyna yo'q (Ultra tarifida ko'pincha shunday) — cheklov yo'q
+  if (!w || w.foiz === undefined) return `${nomi}: hozir cheklov yo'q ✅`;
+  if (w.tiklanadi && w.tiklanadi * 1000 <= Date.now()) return `${nomi}: 🔄 tiklandi ✅ (yangi foiz kompyuter yongach keladi)`;
   const q = Math.max(0, 100 - w.foiz);
   return `${nomi}: ${w.foiz.toFixed(0)}% ishlatildi · ${q.toFixed(0)}% qoldi\n${ustun(w.foiz)}\n🔄 ${toshkent(w.tiklanadi)} da tiklanadi (${qolgan(w.tiklanadi)} qoldi)`;
 }
@@ -96,8 +98,9 @@ let guruhOl = () => null;
 let egaChat = null;
 
 // kuzatuvchidan: {vaqt, five_hour:{foiz,tiklanadi}, seven_day:{...}}
-function keldi(l) {
+function keldi(l, hozirMs = Date.now()) {
   if (!l || typeof l !== 'object' || !l.vaqt) return;
+  tiklanishTekshir(hozirMs); // bot o'chiq turib tiklanish o'tib ketgan bo'lsa — eski davr uchun xabar
   const toza = (w) => (w && Number.isFinite(Number(w.foiz)) ? { foiz: Number(w.foiz), tiklanadi: Number(w.tiklanadi) || null } : undefined);
   const eski = holat || {};
   const loyihalar = (Array.isArray(l.loyihalar) ? l.loyihalar : [])
@@ -127,6 +130,22 @@ function keldi(l) {
     }
   }
   saqla();
+}
+
+// 🎉 Haftalik limit tiklanish vaqti o'tganda — egaga va guruhga bir marta «Limit yangilandi»
+// (kompyuterga bog'liq emas: serverning o'zi vaqtni kuzatadi)
+const davrKaliti = (w) => String(Math.round((Number(w.tiklanadi) || 0) / 21600));
+function tiklanishTekshir(hozirMs = Date.now()) {
+  const w = holat && holat.seven_day;
+  if (!w || !w.tiklanadi || hozirMs / 1000 < w.tiklanadi) return;
+  const o = holat.ogohlantirilgan || (holat.ogohlantirilgan = {});
+  if (o.yangilandi === davrKaliti(w)) return;
+  o.yangilandi = davrKaliti(w);
+  saqla();
+  const xabar = `🎉 Limit yangilandi!\nClaude haftalik limiti qayta to'ldi: 0% ishlatildi · 100% qoldi\n${ustun(0)}\n🟢 Bemalol ishlash mumkin 🚀\n🔄 Keyingi tiklanish: ${toshkent(w.tiklanadi + 7 * 86400)}`;
+  const g = guruhOl();
+  if (g) tg.sendMessage(g, xabar).catch(() => {});
+  if (egaChat) tg.sendMessage(egaChat, xabar).catch(() => {});
 }
 
 function loyihaRoyxati(list) {
@@ -194,6 +213,7 @@ async function yuborYangi(chatId, msgId, tugmalar) {
 
 function davriyTekshir() {
   try {
+    tiklanishTekshir();
     const s = hisobotSozlama();
     if (!s.daq || !holat.vaqt) return;
     if (Date.now() - (s.oxirgi || 0) < s.daq * 60000) return;
@@ -212,7 +232,7 @@ function start(chatId, guruhFn) {
   guruhOl = guruhFn;
   const s = hisobotSozlama();
   if (!s.oxirgi) { s.oxirgi = Date.now(); saqla(); } // birinchi hisobot — oraliq o'tgach (qayta ishga tushganda darrov emas)
-  setInterval(davriyTekshir, 60000);
+  setInterval(davriyTekshir, 60000).unref();
 }
 
-module.exports = { keldi, matn, qisqa, handleText, start, yuborYangi, yangila };
+module.exports = { keldi, matn, qisqa, handleText, start, yuborYangi, yangila, tiklanishTekshir };

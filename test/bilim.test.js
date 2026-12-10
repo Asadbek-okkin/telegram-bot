@@ -286,6 +286,18 @@ test('✅ bosilsa saqlanadi, ❌ bosilsa rad etiladi', async () => {
   assert.strictEqual(bilim.royxat('rad').length, 1);
 });
 
+test('2+ bilim kutilsa «✅ Hammasini saqlash» tugmasi chiqadi va bosilsa hammasi saqlanadi', async () => {
+  yangiPapka();
+  bilim.qosh({ matn: 'Kesish rejasi har kuni 8:00 da', tur: 'odat', manba: 'guruh' });
+  bilim.qosh({ matn: 'Kromka 2 mm faqat ko\'rinadigan qirraga', tur: 'bilim', manba: 'guruh' });
+  await bilim.handleText(EGA, bilim.TUGMA);
+  assert.match(tugmalar(oxirgiYuborilgan()), /bl:hammasi/);
+  const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 8, chat: { id: Number(EGA) } } });
+  assert.strictEqual(await cb('bl:hammasi'), true);
+  assert.strictEqual(bilim.royxat('saqlangan').length, 2);
+  assert.strictEqual(bilim.royxat('kutilmoqda').length, 0);
+});
+
 test('kunlik hisobot belgilangan vaqtda bir marta, kutilayotgan bo\'lmasa yuborilmaydi', async () => {
   yangiPapka();
   await bilim.handleText(EGA, '/bilim_vaqt 18:30');
