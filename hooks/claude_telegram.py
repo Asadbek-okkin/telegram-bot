@@ -152,6 +152,11 @@ def qisqa(s, n):
 AMAL_BELGI = {"Bash": "💻", "PowerShell": "💻", "Edit": "✏️", "Write": "📝", "Read": "👁", "Grep": "🔎", "Glob": "📂",
               "WebFetch": "🌐", "WebSearch": "🌐", "Agent": "🤖", "Task": "🤖", "Skill": "🧩", "NotebookEdit": "✏️",
               "TodoWrite": "📋", "AskUserQuestion": "❓"}
+# Botda inglizcha texnik nomlar (Bash, Grep…) tushunarsiz - o'zbekcha nom
+AMAL_NOMI = {"Bash": "Buyruq", "PowerShell": "Buyruq", "Edit": "Tahrir", "Write": "Fayl yozish", "Read": "O'qish",
+             "Grep": "Matn qidirish", "Glob": "Fayl qidirish", "WebFetch": "Sahifa o'qish", "WebSearch": "Internetda qidirish",
+             "Agent": "Yordamchi", "Task": "Yordamchi", "Skill": "Ko'nikma", "NotebookEdit": "Tahrir",
+             "TodoWrite": "Reja", "AskUserQuestion": "Savol", "TaskStop": "To'xtatish", "ToolSearch": "Asbob qidirish"}
 
 
 def amal_tavsifi(nom, ti):
@@ -173,7 +178,7 @@ def amal_tavsifi(nom, ti):
         d = ti.get("skill", "")
     else:
         d = ""
-    nom_q = nom.split("__")[-1] if nom.startswith("mcp__") else nom
+    nom_q = nom.split("__")[-1] if nom.startswith("mcp__") else AMAL_NOMI.get(nom, nom)
     return {"b": AMAL_BELGI.get(nom, "🔧"), "m": qisqa(f"{nom_q} — {d}" if d else nom_q, 80)}
 
 

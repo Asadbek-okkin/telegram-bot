@@ -63,3 +63,11 @@ test('📞 qo\'ng\'iroq/ovoz buyrug\'ining «kimga» maydoni kompyuterga yetadi'
   natija(b.id);
   await p;
 });
+
+test('jonli karta tushunarli: soxta jarayon chizig\'i yo\'q, sessiya nomi belgilangan', () => {
+  const s = { mavzu: 'Guruh boti buyruqlari', qadamlar: [{ b: '💻', m: 'Buyruq — Bilimlarni qayta o\'qish' }], qadamSoni: 1 };
+  const m = cs.jarayonMatni(s, { matn: 'salom' }, { boshlandi: Date.now(), iboraBosh: 0 }, 0);
+  assert.doesNotMatch(m, /[▓░]/);
+  assert.match(m, /🗂 Sessiya: Guruh boti buyruqlari/);
+  assert.match(m, /🔧 Bajarilgan harakatlar: 1 ta/);
+});

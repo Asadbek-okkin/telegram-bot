@@ -172,21 +172,17 @@ function vaqtMatni(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-// Jarayon chizig'i: har 3 ta harakatda bitta katak to'ladi (10 katak = 30 ta harakat).
-function chiziq(soni) {
-  const toldi = Math.min(10, Math.ceil(soni / 3));
-  return '▓'.repeat(toldi) + '░'.repeat(10 - toldi);
-}
-
+// Harakatlar: jami nechta va oxirgilari. (Avvalgi ▓░ chizig'i foiz kabi ko'rinib chalg'itardi — ishning
+// umumiy hajmi noma'lum, shuning uchun faqat son ko'rsatiladi.)
 function harakatlarMatni(s) {
   if (!s.qadamlar || !s.qadamlar.length) return '';
   const soni = s.qadamSoni || s.qadamlar.length;
-  return `\n\n${chiziq(soni)} ${soni} ta harakat\n🔧 Oxirgi harakatlar:\n${s.qadamlar.map((q) => `${q.b} ${q.m}`).join('\n')}`;
+  return `\n\n🔧 Bajarilgan harakatlar: ${soni} ta\nOxirgilari:\n${s.qadamlar.map((q) => `${q.b} ${q.m}`).join('\n')}`;
 }
 
 function jarayonMatni(s, n, j, i) {
   const ibora = IBORALAR[(j.iboraBosh + i) % IBORALAR.length];
-  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
+  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n🗂 Sessiya: ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
 }
 
 function jarayonTugat(sid, s) {
@@ -198,7 +194,7 @@ function jarayonTugat(sid, s) {
   const tez = ms < 60 * 1000; // 1 daqiqadan tez bitgan ish — ⚡, qolgani — 🎉
   const sarlavha = tez ? `⚡ Chaqmoqdek! Bajarildi (${vaqt})` : `✅ Bajarildi (${vaqt})`;
   for (const n of j.xabarlar) {
-    tg.editMessageText(CHAT_ID, n.ackId, `${sarlavha} — javob pastda 👇\n📁 ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
+    tg.editMessageText(CHAT_ID, n.ackId, `${sarlavha} — javob pastda 👇\n🗂 Sessiya: ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}`).catch(() => {});
     if (n.asilId) tg.reaksiya(CHAT_ID, n.asilId, tez ? '⚡' : '🎉'); // topshirig'ingizga tabrik reaksiyasi
   }
 }
@@ -815,4 +811,4 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni };
