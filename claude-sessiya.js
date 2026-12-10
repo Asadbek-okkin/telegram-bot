@@ -315,7 +315,7 @@ function vsBuyruqBer() {
 // Boshqa modullar uchun (botlar.js): kuzatuvchiga buyruq va natijani kutish -> {ok, xato, ...}
 function kuzatuvchigaBuyruq(buyruq, muddatMs = 90000) {
   return new Promise((resolve) => {
-    if (!vsUlanganmi()) { resolve({ ok: false, xato: "kompyuter bilan aloqa yo'q" }); return; }
+    if (!vsUlanganmi()) { resolve({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true }); return; }
     const id = require('crypto').randomBytes(6).toString('hex');
     const timer = setTimeout(() => {
       if (vsNavbat && vsNavbat.id === id) vsNavbat = null;

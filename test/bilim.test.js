@@ -234,6 +234,87 @@ test('boshqa yo\'llarni ushlamaydi', async () => {
   assert.strictEqual(await soRov('/claude-pc/holat', {}, { 'x-kalit': 'pc-kalit' }), null);
 });
 
+// ---------------------------------------------------------------- Task 5: 🛠 Botga qo'shish
+// Tugma darrov javob beradi (bot to'xtab qolmasin), qurish fonda - sinov bilim._ish ni kutadi
+const cbQosh = async (id) => {
+  const r = await bilim.handleCallback({ id: 'q', data: `bl:qosh:${id}`, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+  await bilim._ish();
+  return r;
+};
+
+test('tugma qurish tugashini kutmaydi (bot boshqa xabarlarni ishlashda davom etadi)', async () => {
+  yangiPapka();
+  const f = bilim.qosh({ matn: 'Bot salomlashsin', tur: 'funksiya', manba: 'guruh' });
+  let tugat;
+  sessiyaStub.kuzatuvchigaBuyruq = () => new Promise((r) => { tugat = r; });
+  const t0 = Date.now();
+  await bilim.handleCallback({ id: 'q', data: `bl:qosh:${f.id}`, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
+  assert.ok(Date.now() - t0 < 500);
+  tugat({ ok: false, xato: 'x' });
+  await bilim._ish();
+});
+
+test('kompyuter ulanmagan bo\'lsa funksiya navbatga tushadi, ikkinchi bosishda takrorlanmaydi', async () => {
+  yangiPapka();
+  const f = bilim.qosh({ matn: 'Bot har juma smeta eslatmasini yuborsin', tur: 'funksiya', manba: 'guruh' });
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true });
+  await cbQosh(f.id);
+  await cbQosh(f.id);
+  assert.strictEqual(bilim.navbat().length, 1);
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && /kompyuter yoqilganda/.test(x[2])));
+});
+
+test('kompyuter qo\'shsa - bot bir marta yangilanadi, bilim saqlanadi', async () => {
+  yangiPapka();
+  let yangilandi = 0;
+  bilim.start(EGA, { yangila: async () => { yangilandi++; } }, false);
+  const f = bilim.qosh({ matn: 'Bot /salom buyrug\'iga javob bersin', tur: 'funksiya', manba: 'guruh' });
+  let berilgan = null;
+  sessiyaStub.kuzatuvchigaBuyruq = async (b) => { berilgan = b; return { ok: true, javob: "/salom qo'shildi", commit: 'abc1234' }; };
+  await cbQosh(f.id);
+  assert.strictEqual(berilgan.amal, 'funksiya');
+  assert.match(berilgan.matn, /\/salom/);
+  assert.strictEqual(yangilandi, 1);
+  assert.strictEqual(bilim.royxat('saqlangan').length, 1);
+  assert.strictEqual(bilim.navbat().length, 0);
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && /Qo'shildi/.test(x[2]) && /abc1234/.test(x[2])));
+});
+
+test('qurish muvaffaqiyatsiz bo\'lsa - sabab aytiladi, yangilanmaydi', async () => {
+  yangiPapka();
+  let yangilandi = 0;
+  bilim.start(EGA, { yangila: async () => { yangilandi++; } }, false);
+  const f = bilim.qosh({ matn: 'Bot oyni hisoblasin', tur: 'funksiya', manba: 'guruh' });
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: false, xato: 'sinovlar o\'tmadi' });
+  await cbQosh(f.id);
+  assert.strictEqual(yangilandi, 0);
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && /sinovlar o'tmadi/.test(x[2])));
+  assert.strictEqual(bilim.navbat().length, 0);
+});
+
+test('navbatdagi funksiya kompyuter ulanganda bajariladi', async () => {
+  yangiPapka();
+  let yangilandi = 0;
+  bilim.start(EGA, { yangila: async () => { yangilandi++; } }, false);
+  const f = bilim.qosh({ matn: 'Bot ertalab salom yozsin', tur: 'funksiya', manba: 'guruh' });
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: false, xato: "kompyuter bilan aloqa yo'q", ulanmagan: true });
+  await cbQosh(f.id);
+  sessiyaStub.kuzatuvchigaBuyruq = async () => ({ ok: true, javob: 'ok', commit: 'def5678' });
+  await bilim.navbatTekshir();
+  assert.strictEqual(yangilandi, 1);
+  assert.strictEqual(bilim.navbat().length, 0);
+});
+
+test('qurilayotganda bot qayta ishga tushsa - egasiga uzilgani aytiladi', async () => {
+  const d = yangiPapka();
+  fs.writeFileSync(path.join(d, 'bilim-navbat.json'), JSON.stringify([{ id: 'aa11', matn: 'eski ish', holat: 'qurilmoqda', vaqt: Date.now() - 60 * 60 * 1000 }]));
+  bilim._sinov(d);
+  bilim.start(EGA, { yangila: async () => {} }, false);
+  await bilim._ish();
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && /uzilib qoldi/.test(x[2])));
+  assert.strictEqual(bilim.navbat().length, 0);
+});
+
 test('daftar diskdan qayta o\'qiladi (bot qayta ishga tushsa)', () => {
   const d = yangiPapka();
   bilim.qosh({ matn: 'Smeta har juma yangilanadi', tur: 'bilim', manba: 'guruh' });
