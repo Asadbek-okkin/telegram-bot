@@ -836,4 +836,13 @@ async function rasmSaqla(fileId) {
   return id;
 }
 
-module.exports = { sessiyalarRoyxati, tashqiYubor, rasmSaqla, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };
+// 🎬 video/ovoz/boshqa fayl -> [[fayl:id:nomi]] belgisi (hook kompyuterga ~/.claude/tg-sessiya/fayllar/ ga yuklaydi)
+async function faylSaqla(fileId, nomi) {
+  fs.mkdirSync(RASM_PAPKA, { recursive: true });
+  const id = require('crypto').randomBytes(8).toString('hex');
+  const toza = String(nomi || 'fayl.bin').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80) || 'fayl.bin';
+  fs.writeFileSync(path.join(RASM_PAPKA, `${id}.bin`), await tg.faylYukla(fileId));
+  return `[[fayl:${id}:${toza}]]`;
+}
+
+module.exports = { sessiyalarRoyxati, tashqiYubor, rasmSaqla, faylSaqla, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };

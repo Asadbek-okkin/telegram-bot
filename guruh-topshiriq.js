@@ -48,6 +48,23 @@ function rasmId(m) {
   return null;
 }
 
+// 🎬 video / video-doira / GIF / ovoz / audio / boshqa fayl -> {fileId, nomi, hajm, tur}
+function mediaOl(m) {
+  if (!m) return null;
+  const v = (x, nomi, tur) => ({ fileId: x.file_id, nomi: x.file_name || nomi, hajm: x.file_size || 0, tur });
+  if (m.video) return v(m.video, 'video.mp4', 'video');
+  if (m.video_note) return v(m.video_note, 'video-doira.mp4', 'video');
+  if (m.animation) return v(m.animation, 'animatsiya.mp4', 'video');
+  if (m.voice) return v(m.voice, 'ovoz.ogg', 'ovoz');
+  if (m.audio) return v(m.audio, 'audio.mp3', 'ovoz');
+  if (m.document && !/^image\//.test(m.document.mime_type || '')) {
+    return v(m.document, 'fayl.bin', /^video\//.test(m.document.mime_type || '') ? 'video' : 'fayl');
+  }
+  return null;
+}
+
+const MEDIA_NOMI = { video: '🎬 Video', ovoz: '🎤 Ovozli xabar', fayl: '📎 Fayl' };
+
 // Guruh xabari botga qaratilganmi? Ha bo'lsa - teg olib tashlangan matn ('' bo'lishi mumkin), aks holda null
 async function botgaQaratilgan(message) {
   const t = String(message.text || message.caption || '');
@@ -63,6 +80,7 @@ function kartaMatni(k) {
   let m = `👥 Guruhdan topshiriq — «${k.guruh}»\n👤 ${k.kim}\n\n💬 ${k.matn || '(faqat teg — topshiriq reply qilingan xabarda)'}`;
   if (k.reply) m += `\n\n↩️ Reply qilingan xabar (${k.reply.kim}):\n${k.reply.matn || '(matnsiz)'}`;
   if (k.rasmFileId) m += '\n🖼 Rasm ham bor — Claude ko\'radi.';
+  if (k.media) m += `\n${MEDIA_NOMI[k.media.tur]} ham bor — Claude ko'rib tahlil qiladi.`;
   return m;
 }
 
@@ -75,7 +93,7 @@ async function handleGroupMessage(message) {
   const r = message.reply_to_message;
   const botReply = r && r.from && r.from.is_bot;
   const reply = r && !botReply ? { kim: kimNomi(r.from), matn: String(r.text || r.caption || '').slice(0, 3000) } : null;
-  if (!matn && !reply && !rasmId(message)) {
+  if (!matn && !reply && !rasmId(message) && !mediaOl(message)) {
     await tg.sendMessage(message.chat.id, "✍️ Topshiriqni yozing: botni teg qilib nima qilish kerakligini yozing yoki kerakli xabarga reply qilib teg qiling.", { reply_to_message_id: message.message_id });
     return true;
   }
@@ -84,7 +102,13 @@ async function handleGroupMessage(message) {
     chatId: String(message.chat.id), guruh: message.chat.title || 'guruh', msgId: message.message_id,
     kim: kimNomi(message.from), matn: matn.slice(0, 3000), reply,
     rasmFileId: rasmId(message) || (botReply ? null : rasmId(r)), vaqt: Date.now(),
+    media: mediaOl(message) || (botReply ? null : mediaOl(r)),
   };
+  if (k.media && k.media.hajm > 20 * 1024 * 1024) { // Telegram bot API 20 MB dan kattasini yuklab bermaydi
+    tg.reaksiya(message.chat.id, message.message_id, '🤷');
+    await tg.sendMessage(message.chat.id, `⚠️ ${MEDIA_NOMI[k.media.tur]} ${Math.round(k.media.hajm / 1048576)} MB — bot faqat 20 MB gacha yuklab oladi. Qisqaroq/siqilgan holda yuboring.`, { reply_to_message_id: message.message_id });
+    return true;
+  }
   const cs = require('./claude-sessiya');
   const list = cs.sessiyalarRoyxati();
   // Egasining o'zi buyurdi - tasdiqsiz: bo'sh turgan (eng so'nggi faol) sessiyaga, bo'lmasa eng so'nggi sessiyaga
@@ -98,6 +122,20 @@ async function handleGroupMessage(message) {
   let rasmBelgi = '';
   if (k.rasmFileId) {
     try { rasmBelgi = `[[rasm:${await cs.rasmSaqla(k.rasmFileId)}]]`; } catch (e) { console.error('guruh rasm:', e.message); }
+  }
+  if (k.media) {
+    try {
+      const belgi = await cs.faylSaqla(k.media.fileId, k.media.nomi);
+      const yolriq = k.media.tur === 'video'
+        ? "Bu VIDEO: uni ko'rib tahlil qil — ffmpeg bilan kadrlar ajratib (masalan har 2-3 soniyada) Read bilan ko'r, gap bo'lsa tovushini matnga o'gir; nima ko'rinayotgani va topshiriq bo'yicha xulosangni yoz."
+        : k.media.tur === 'ovoz'
+          ? "Bu OVOZLI XABAR/AUDIO: matnga o'girib, mazmuni bo'yicha topshiriqni bajar."
+          : 'Bu FAYL: ochib, ichini o\'rganib topshiriqni bajar.';
+      rasmBelgi += `${rasmBelgi ? '\n' : ''}${belgi}\n${yolriq}`;
+    } catch (e) {
+      console.error('guruh media:', e.message);
+      rasmBelgi += `${rasmBelgi ? '\n' : ''}(${MEDIA_NOMI[k.media.tur]} yuklab olinmadi: ${e.message})`;
+    }
   }
   const ack = await tg.sendMessage(CHAT_ID, kartaMatni(k));
   cs.tashqiYubor(tanlangan.sid.slice(0, 12), sessiyaMatni(k, rasmBelgi), ack && ack.ok ? ack.result.message_id : null, { chatId: k.chatId, msgId: k.msgId });
