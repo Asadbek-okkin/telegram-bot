@@ -164,6 +164,27 @@ test('AI javobidagi soxta «@Claude» tegi olib tashlanadi (bunday foydalanuvchi
   assert.doesNotMatch(s[2], /@Claude\b/);
 });
 
+// ---------------------------------------------------------------- 🏭 «AI mebel» o'yini (Asadbek: A variant)
+test('AI\'lar guruhida bot «AI mebel» ishlab chiqarish rolini o\'ynaydi, oddiy guruhda yo\'q', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  const eski = tgStub.apiCall;
+  tgStub.apiCall = async (m, p) => (m === 'getChat' && p.chat_id === '-100888'
+    ? { ok: true, result: { id: -100888, title: "AI'lar kengashi", permissions: { can_send_messages: false } } }
+    : eski(m, p));
+  let tizim = '';
+  stub('miya.js', { fikrla: async (m, t) => { tizim = t; return 'Zakaz qabul qilindi'; } });
+  const aiChat = { id: -100888, type: 'supergroup', title: "AI'lar kengashi" };
+  await gt.handleGroupMessage(xabar('B-000001 zakazni ishlab chiqarishga oling', { id: 76, first_name: 'Claude', username: 'boshqa_claude' }, { chat: aiChat }));
+  assert.match(tizim, /AI mebel/);
+  assert.match(tizim, /faqat Asadbek/); // haqiqiy buyruqlar baribir faqat egasidan
+  tizim = '';
+  await gt.handleGroupMessage(xabar('@claude_asadbek_bot zakaz oling', { id: 77, first_name: 'Sardor' }));
+  assert.doesNotMatch(tizim, /AI mebel/);
+  stub('miya.js', { fikrla: async () => miyaJavob });
+  tgStub.apiCall = eski;
+});
+
 // ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
 test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
   yangiPapka();
