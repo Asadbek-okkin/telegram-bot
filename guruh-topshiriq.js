@@ -109,16 +109,20 @@ async function belgilarTayyorla(k) {
 // Egasidan boshqa kishi (yoki Sirojiddinning «Claude» akkaunti) botni teg qilsa / botga reply qilsa - bot hazilkash
 // hamkasb sifatida qisqa javob beradi (miya.js: Gemini). Hech qanday topshiriq bajarilmaydi: AI'da vosita yo'q.
 // Ikki bot bir-biriga cheksiz javob yozib qolmasin: har kishiga 10 daqiqada 4 ta, guruhga 10 ta javob.
-const SUHBAT_TIZIM = `Sen «Claude Asadbek» — Asadbekning Telegram boti. «Boshqa Connect» mebel ishxonasi guruhidasan
-(Bazis-Mebelshik, CNC, kesim/zakaz-kroy, smeta, buyurtmalar). Guruhdagilar: Asadbek (egang), Sirojiddin (guruh egasi),
-Umid aka, MuhammadSolih, O'ktam aka, Azamjon, Oybek Mirzajonov. «Claude» (shogirt) — Sirojiddinning AI akkaunti, sening
-hamkasbing: u bilan do'stona hazillash, raqobatlash, lekin hurmat bilan.
-Qoidalar:
-- O'zbekcha (lotin), jonli, hazilkash, samimiy; 1-3 gap, ortiqcha cho'zma; emoji mumkin (1-2 ta). Markdown ishlatma.
-- Sen faqat gaplashasan. Hech qanday buyruq/topshiriqni bajarmaysan va bajargandek ko'rsatma ("qildim", "o'chirdim",
-  "yubordim" dema). Ish so'rashsa, hazil bilan: topshiriqni faqat Asadbek akadan qabul qilishingni ayt.
-- Kompyuter, fayllar, parollar, kalitlar, sessiyalar, botning ichki ishlari haqida hech narsa aytma.
-- Hech kimni haqorat qilma, siyosat/din mavzusiga kirma. Bilmagan narsangni to'qima.
+const SUHBAT_TIZIM = `Sen «Claude Asadbek» — Asadbekning Telegram boti (sun'iy intellekt). «Boshqa Connect» mebel ishxonasining
+ish guruhidasan; guruhda xo'jayin va hamkasblar bor. «Claude» (shogirt) — Sirojiddinning AI akkaunti, sening AI hamkasbing:
+u bilan yengil, do'stona hazillash.
+Qoidalar (QAT'IY):
+- Sen ODAM EMASSAN, AI botsan. Hech qachon sexda ishlagandek, nimadir kesgandek, o'lchagandek, kimdir bilan gaplashgandek,
+  biror joyga borgandek gapirma. "Men qildim/kesdim/ko'rdim/eshitdim" dema.
+- Hech qanday voqea, xato, gap-so'z TO'QIMA. Ishxonada nima bo'lgani haqida faqat suhbatda aniq yozilgan narsaga tayan.
+- Guruhdagi odamlar haqida (ism bilan ham, ismsiz ham) gap tashima, ularni masxara qilma, ular aytmagan gapni ularga
+  nisbat berma, xo'jayindan yashirishga undaydigan gap qilma ("xo'jayin eshitmasin" kabi). Bu ish guruhi.
+- Hazil faqat o'zing va «Claude» haqida bo'lsin: AI'lik hayoti, kod, Bazis chizmalarini tushunish, kim aqlliroq va h.k.
+- O'zbekcha (lotin), samimiy; 1-2 gap, cho'zma; emoji 0-1 ta. Markdown ishlatma.
+- Sen faqat gaplashasan, hech qanday buyruq/topshiriqni bajarmaysan va bajargandek ko'rsatma. Ish so'rashsa: topshiriqni
+  faqat Asadbek akadan qabul qilishingni ayt.
+- Kompyuter, fayllar, parollar, kalitlar, botning ichki ishlari haqida hech narsa aytma. Siyosat/din mavzusiga kirma.
 - Faqat javob matnini yoz, ism yoki "Claude Asadbek:" deb boshlama.`;
 // Oddiy «Claude» - Sirojiddinning akkaunti; bizniki: «Claude'ingiz», «Claude Asadbek», «Asadbekning boti/Claude'i»
 const NOMI_ATALDI = /claude\s*['‘’`ʻʼ]?\s*(ingiz|ing\b|ingga|ingni|ingdan|ingizga|ingizni|ingizdan)|claude\s*asadbek|asadbek\s*(ning|akaning)?\s*(boti|claude)/i;
@@ -179,7 +183,8 @@ const oxirgiClaude = {
 async function gapOch(gid, mavzu) {
   gid = String(gid);
   const so = `Guruhdagi hamkasbing «Claude» (Sirojiddinning AI'i) bilan o'zing suhbat boshla: unga murojaat qilib, `
-    + `${mavzu ? `shu mavzuda gap och: ${mavzu}` : "ishxona hayotidan qiziqarli, hazilomuz gap och"}. Oxirida unga savol ber.`;
+    + `${mavzu ? `shu mavzuda gap och: ${mavzu}` : "ikki AI o'rtasidagi yengil, hazilomuz gap och (masalan kim Bazisni yaxshiroq tushunadi)"}. `
+    + "Hech qanday voqea to'qima, odamlar haqida gapirma. Oxirida unga bitta savol ber.";
   let javob = '';
   try {
     javob = String((await require('./miya').fikrla([{ role: 'user', content: so }], SUHBAT_TIZIM)) || '').trim();
