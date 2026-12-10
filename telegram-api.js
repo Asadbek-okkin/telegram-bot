@@ -72,9 +72,26 @@ async function faylYukla(fileId) {
 }
 
 // Xabarga reaksiya (faqat Telegram ruxsat bergan emojilar: 👀 👌 🤷 ...). Xato bo'lsa jim o'tadi.
-function reaksiya(chatId, messageId, emoji) {
-  return apiCall('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [{ type: 'emoji', emoji }] })
-    .then((r) => { if (r && !r.ok) console.error('reaksiya:', r.description); })
+// Yakuniy reaksiyalar (👌 🤷 ⚡ 🎉 ...) REAKSIYA_SONG_MS dan keyin o'zi o'chadi - chat toza tursin.
+// «Ishlanmoqda» belgilari (👀 ✍) ish tugaguncha qoladi; yangi reaksiya eski o'chirish taymerini bekor qiladi.
+const REAKSIYA_SONG_MS = 10 * 1000;
+const JARAYON = new Set(['👀', '✍']);
+const ochirishTaymer = new Map(); // "chat:msg" -> timer
+function reaksiya(chatId, messageId, emoji, { api = apiCall, kechikish = REAKSIYA_SONG_MS } = {}) {
+  const k = `${chatId}:${messageId}`;
+  clearTimeout(ochirishTaymer.get(k));
+  ochirishTaymer.delete(k);
+  return api('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [{ type: 'emoji', emoji }] })
+    .then((r) => {
+      if (r && !r.ok) { console.error('reaksiya:', r.description); return; }
+      if (JARAYON.has(emoji)) return;
+      const t = setTimeout(() => {
+        ochirishTaymer.delete(k);
+        api('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [] }).catch(() => {});
+      }, kechikish);
+      if (t.unref) t.unref();
+      ochirishTaymer.set(k, t);
+    })
     .catch(() => {});
 }
 
