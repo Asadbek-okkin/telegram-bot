@@ -160,7 +160,21 @@ async function suhbat(message, matn) {
   return true;
 }
 
-const oxirgiClaude = new Map(); // guruh id -> Sirojiddin «Claude»ining oxirgi xabari id
+// guruh id -> {msgId, username} - Sirojiddin «Claude»ining oxirgi xabari; diskda (bot yangilanganda yo'qolmasin)
+const CLAUDE_FAYL = require('path').join(__dirname, 'data', 'guruh-claude.json');
+let claudeIzi = {};
+try { claudeIzi = JSON.parse(require('fs').readFileSync(CLAUDE_FAYL, 'utf8')) || {}; } catch {}
+const oxirgiClaude = {
+  get: (gid) => (claudeIzi[gid] || {}).msgId,
+  username: (gid) => (claudeIzi[gid] || {}).username,
+  set: (gid, msgId, username) => {
+    claudeIzi[gid] = { msgId, username: username || (claudeIzi[gid] || {}).username || null };
+    try {
+      require('fs').mkdirSync(require('path').dirname(CLAUDE_FAYL), { recursive: true });
+      require('fs').writeFileSync(CLAUDE_FAYL, JSON.stringify(claudeIzi));
+    } catch (e) { console.error('guruh-claude saqlash:', e.message); }
+  },
+};
 
 async function gapOch(gid, mavzu) {
   gid = String(gid);
@@ -181,6 +195,11 @@ async function gapOch(gid, mavzu) {
   tarix.push({ role: 'assistant', content: javob });
   tarixlar.set(gid, tarix.slice(-20));
   const rid = oxirgiClaude.get(gid);
+  const un = oxirgiClaude.username(gid);
+  if (!rid) { // «Claude» hali yozmagan (bot buni ko'rmagan) - reply qilib bo'lmaydi: Asadbekka aytamiz
+    if (un) javob = `@${un} ${javob}`;
+    else await tg.sendMessage(CHAT_ID, "ℹ️ /gaplash: Sirojiddinning «Claude»i bu guruhda hali yozmagan (yoki bot ko'rmagan) — gap reply'siz ketdi. «Claude» bir marta yozgach, keyingi /gaplash unga reply bo'ladi.");
+  }
   await tg.sendMessage(gid, javob, rid ? { reply_to_message_id: rid, allow_sending_without_reply: true } : {});
 }
 
@@ -188,7 +207,7 @@ async function gapOch(gid, mavzu) {
 async function handleGroupMessage(message) {
   if (!message.from || message.from.is_bot) return false;
   if (String(message.from.id) !== CHAT_ID && message.from.first_name === 'Claude') { // Sirojiddinning AI akkaunti
-    oxirgiClaude.set(String(message.chat.id), message.message_id);
+    oxirgiClaude.set(String(message.chat.id), message.message_id, message.from.username);
   }
   // 🎙 /gaplash [mavzu] (faqat egasi): bot Sirojiddinning «Claude»iga o'zi gap ochadi, keyin ular o'zaro gaplashadi
   const gm = String(message.text || '').match(/^\/gaplash(?:@\w+)?(?:\s+([\s\S]+))?$/i);
