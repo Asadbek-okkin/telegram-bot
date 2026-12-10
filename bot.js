@@ -189,15 +189,15 @@ function yangiVersiyaKuzat() {
 
 async function handleSelfUpdate() {
   const eski = versiya();
-  await tg.sendMessage(CHAT_ID, `🔄 Yangilanish tekshirilmoqda…\n📦 Hozirgi versiya: ${eski.raqam}`);
+  // Bitta xabar o'zi yangilanib boradi (avval 3-4 ta alohida xabar kelardi): tekshirilmoqda → yuklandi → (qayta ishga tushgach) ✅
+  const bosh = await tg.sendMessage(CHAT_ID, `🔄 Yangilanish tekshirilmoqda…\n📦 Hozirgi versiya: ${eski.raqam}`);
+  const holatId = bosh && bosh.ok ? bosh.result.message_id : null;
+  const yoz = (t) => (holatId ? tg.editMessageText(CHAT_ID, holatId, t) : tg.sendMessage(CHAT_ID, t));
   try {
     git('fetch --quiet');
     const masofaviy = git('rev-parse @{u}');
     if (masofaviy === eski.hash) {
-      await tg.sendMessage(
-        CHAT_ID,
-        `✅ Bot so'nggi versiyada — yangilash shart emas.\n\n📦 Versiya: ${eski.raqam}\n📅 ${eski.sana}\n\nOxirgi o'zgarish:\n${ozgarishlar('-1')}`,
-      );
+      await yoz(`✅ Bot so'nggi versiyada — yangilash shart emas.\n\n📦 Versiya: ${eski.raqam}\n📅 ${eski.sana}\n\nOxirgi o'zgarish:\n${ozgarishlar('-1')}`);
       return;
     }
     const yangiliklar = ozgarishlar('HEAD..@{u}');
@@ -205,12 +205,9 @@ async function handleSelfUpdate() {
     const yangi = versiya();
     try {
       fs.mkdirSync(path.dirname(YANGILANDI_FAYL), { recursive: true });
-      fs.writeFileSync(YANGILANDI_FAYL, JSON.stringify({ eski: eski.raqam, yangi: yangi.raqam, yangiliklar }));
+      fs.writeFileSync(YANGILANDI_FAYL, JSON.stringify({ eski: eski.raqam, yangi: yangi.raqam, yangiliklar, holatId }));
     } catch {}
-    await tg.sendMessage(
-      CHAT_ID,
-      `⬇️ Yangi versiya yuklandi: ${eski.raqam} → ${yangi.raqam}\n\nNimalar o'zgardi:\n${yangiliklar || '• (izoh yo\'q)'}\n\n♻️ Bot qayta ishga tushmoqda…`,
-    );
+    await yoz(`⬇️ Yangi versiya yuklandi: ${eski.raqam} → ${yangi.raqam}\n\n♻️ Bot qayta ishga tushmoqda…`);
     // shu "Botni yangilash" bosilishini o'qilgan deb belgilaymiz - aks holda qayta ishga tushgach Telegram
     // uni yana yuboradi va bot ikkinchi marta tekshirib "so'nggi versiyada" deb chiqarardi.
     setOffset(joriyOffset);
@@ -227,7 +224,11 @@ function ishgaTushishXabari() {
     y = JSON.parse(fs.readFileSync(YANGILANDI_FAYL, 'utf8'));
     fs.unlinkSync(YANGILANDI_FAYL);
   } catch {}
-  if (y) return `✅ Bot yangilandi va ishga tushdi!\n\n📦 Versiya: ${y.eski} → ${v.raqam}\n📅 ${v.sana}`;
+  if (y) {
+    // oraliq «tekshirilmoqda/yuklandi» xabari o'chiriladi — chatda bitta yakuniy xabar qoladi (tugmalar shunga biriktiriladi)
+    if (y.holatId) tg.apiCall('deleteMessage', { chat_id: CHAT_ID, message_id: y.holatId }).catch(() => {});
+    return `✅ Bot yangilandi va ishga tushdi!\n\n📦 Versiya: ${y.eski} → ${v.raqam}\n📅 ${v.sana}${y.yangiliklar ? `\n\nNimalar o'zgardi:\n${String(y.yangiliklar).slice(0, 3000)}` : ''}`;
+  }
   return `🟢 Bot ishga tushdi\n📦 Versiya: ${v.raqam} (${v.sana})`;
 }
 
@@ -347,8 +348,10 @@ async function shaxsiyXabar(message) {
   // 🎙 «👥 Guruhlar → gaplashish» mavzu kutyapti - matn Claude sessiyasiga emas, mavzu bo'lib ketsin
   if (message.text && require('./guruh-topshiriq').kutyaptimi() && (await require('./guruh-topshiriq').handleText(CHAT_ID, message.text))) return 'ok';
   if (message.text && (await claudeSessiya.handleMessage(message))) return 'ok';
-  if (message.text && (await claudeSavol.handleMessage(message))) return 'ok';
-  if (message.text && (await claudeSessiya.handleFallback(message))) return 'ok';
+  // 💡 G'oya / mavzu / autopost soati kutilayotgan bo'lsa — matn o'sha yerga ketadi, «oxirgi Claude sessiyasi»ga emas
+  const javobKutilyapti = awaitingIdea || moderator.kutyaptimi();
+  if (message.text && !javobKutilyapti && (await claudeSavol.handleMessage(message))) return 'ok';
+  if (message.text && !javobKutilyapti && (await claudeSessiya.handleFallback(message))) return 'ok';
   // 🖼 skrinshot + izoh -> Claude sessiyasiga (reply / ochiq karta / tanlash); sessiya yo'q bo'lsa - kanal posti
   if ((message.photo || message.document)
     && (await claudeSessiya.handlePhoto(message, (m) => (m.photo ? moderator.handlePhoto(m) : tg.sendMessage(CHAT_ID, 'Kanalga faqat rasm (fayl emas) yuboriladi.'))))) return 'ok';

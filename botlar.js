@@ -269,7 +269,7 @@ async function handleGroupMessage(message) {
     return true;
   }
   if (id === guruhId && buyruq === '/limit') {
-    await require('./claude-limit').yuborYangi(id);
+    require('./claude-limit').yuborYangi(id).catch(() => {}); // fonda — bot kutib qolmasin
     return true;
   }
   if (id === guruhId && buyruq === '/statistika') {

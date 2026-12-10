@@ -531,8 +531,8 @@ async function handleCallback(cq) {
   const msgId = cq.message.message_id;
   if (data === 'cs:limit') {
     await tg.answerCallbackQuery(cq.id);
-    await require('./claude-limit').yuborYangi(CHAT_ID, msgId, // kompyuterdan hozirgi foizni so'rab ko'rsatadi
-      { inline_keyboard: [[{ text: '⬅️ Sessiyalar', callback_data: 'cs:yangila' }, { text: '🔄', callback_data: 'cs:limit' }]] });
+    require('./claude-limit').yuborYangi(CHAT_ID, msgId, // kompyuterdan hozirgi foizni so'rab ko'rsatadi (fonda — bot kutib qolmasin)
+      { inline_keyboard: [[{ text: '⬅️ Sessiyalar', callback_data: 'cs:yangila' }, { text: '🔄', callback_data: 'cs:limit' }]] }).catch(() => {});
     return true;
   }
   if (data === 'cs:yangila') {

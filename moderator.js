@@ -540,4 +540,5 @@ module.exports = {
   handleCallback,
   handleGroupMessage,
   startAutopostLoop,
+  kutyaptimi: () => !!pendingInput, // mavzu yoki autopost soati kutilyapti — matn Claude'ga ketmasin
 };

@@ -197,7 +197,7 @@ async function hisobotBuyruq(chatId, text) {
 async function handleText(chatId, text) {
   if (await hisobotBuyruq(chatId, text)) return true;
   if (!/^\/limit(@\w+)?$/i.test(String(text || '').trim()) && text !== '🤖 Claude limiti') return false;
-  await yuborYangi(chatId);
+  yuborYangi(chatId).catch(() => {}); // fonda: kompyuterdan foizni 40 s gacha kutadi, bot boshqa xabarlarni to'xtatmasin
   return true;
 }
 

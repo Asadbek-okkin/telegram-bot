@@ -75,8 +75,10 @@ async function handleGroupMessage(message, now = Date.now()) {
   if (ov) {
     if (!message.from || String(message.from.id) !== CHAT_ID) return false;
     tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => {});
-    const r = await akkauntga('ovozli', String(message.chat.id), ov[1].trim().slice(0, 600));
-    if (!r || !r.ok) await tg.sendMessage(CHAT_ID, `⚠️ Ovozli xabar yuborilmadi: ${(r && r.xato) || "kompyuter bilan aloqa yo'q"}`);
+    akkauntga('ovozli', String(message.chat.id), ov[1].trim().slice(0, 600)).then((r) => { // fonda — bot kutib qolmasin
+      if (!r || !r.ok) return tg.sendMessage(CHAT_ID, `⚠️ Ovozli xabar yuborilmadi: ${(r && r.xato) || "kompyuter bilan aloqa yo'q"}`);
+      return null;
+    }).catch(() => {});
     return true;
   }
   const b = String(message.text || '').match(/^\/(?:topshiriq|vazifa)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
@@ -176,8 +178,11 @@ async function handleText(chatId, text) {
   if (qb) {
     const matn = (qb[1] || "Bu Claude Asadbekning sinov qo'ng'irog'i.").trim();
     await tg.sendMessage(CHAT_ID, `📞 Akkaunt sizga qo'ng'iroq qiladi va o'qib beradi: «${matn.slice(0, 200)}»`);
-    const r = await qongiroq(Number(CHAT_ID), matn);
-    if (!r || !r.ok) await tg.sendMessage(CHAT_ID, `⚠️ Qo'ng'iroq bo'lmadi: ${(r && r.xato) || 'kompyuter bilan aloqa yo\'q'}`);
+    // fonda: kompyuter javobini (30 s gacha) kutib bot boshqa xabarlarni to'xtatib qo'ymasin
+    qongiroq(Number(CHAT_ID), matn).then((r) => {
+      if (!r || !r.ok) return tg.sendMessage(CHAT_ID, `⚠️ Qo'ng'iroq bo'lmadi: ${(r && r.xato) || 'kompyuter bilan aloqa yo\'q'}`);
+      return null;
+    }).catch(() => {});
     return true;
   }
   if (!/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
