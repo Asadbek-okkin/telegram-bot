@@ -23,6 +23,8 @@ function apiCall(method, params) {
       }
     );
     req.on('error', reject);
+    // aloqa yarim uzilib qolsa (javob kelmasa) bot abadiy kutib qolmasin
+    req.setTimeout(60000, () => req.destroy(new Error(`Telegram ${method}: 60 s javob yo'q`)));
     req.write(data);
     req.end();
   });
@@ -54,7 +56,9 @@ function getUpdates(offset) {
           try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
         });
       })
-      .on('error', reject);
+      .on('error', reject)
+      // long-poll 25 s; 45 s ichida javob kelmasa aloqa uzilgan — xato bilan qaytamiz, sikl qayta ulanadi
+      .setTimeout(45000, function () { this.destroy(new Error("getUpdates: 45 s javob yo'q")); });
   });
 }
 
@@ -64,10 +68,12 @@ async function faylYukla(fileId) {
   if (!r || !r.ok) throw new Error('getFile xato');
   return new Promise((resolve, reject) => {
     https.get(`https://api.telegram.org/file/bot${TOKEN}/${r.result.file_path}`, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error(`fayl yuklanmadi: HTTP ${res.statusCode}`)); return; }
       const ch = [];
       res.on('data', (c) => ch.push(c));
       res.on('end', () => resolve(Buffer.concat(ch)));
-    }).on('error', reject);
+    }).on('error', reject)
+      .setTimeout(120000, function () { this.destroy(new Error("fayl yuklash: 120 s javob yo'q")); });
   });
 }
 

@@ -264,7 +264,8 @@ async function handleAiChat(text) {
     }
     conversation.push({ role: 'assistant', content: reply });
     if (conversation.length > HISTORY_MAX) conversation = conversation.slice(-HISTORY_MAX);
-    await tg.sendMessage(CHAT_ID, reply);
+    // Telegram bitta xabarga 4096 belgi sig'diradi — uzun javob bo'laklarga bo'linadi (aks holda umuman kelmasdi)
+    for (const q of require('./claude-sessiya').qismlarga(String(reply || ''))) await tg.sendMessage(CHAT_ID, q);
   } catch (e) {
     console.error('Claude chat error:', e.message);
     await tg.sendMessage(CHAT_ID, "Kechirasiz, hozir AI bilan bog'lanib bo'lmadi. Birozdan keyin qayta urinib ko'ring.");
