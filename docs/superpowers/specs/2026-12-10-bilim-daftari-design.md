@@ -20,7 +20,7 @@ guruhlardagi odamlardan ham o'rganishi kerak.
 
 - Boshqa odamlarning Telegram botlari (ko'k «claude», guruh_boshqar_boshqa_bot) bilan Telegram orqali almashish —
   Telegram'da botlar bir-birining xabarini ko'rmaydi. Ular faqat egasi rozi bo'lib API'ga ulansa qo'shiladi.
-- Botlarning kodini o'zi o'zgartirishi — «yangi funksiya» bilimi = tavsif, kodni hamon Claude Code yozadi.
+- Botning kodini Asadbek bosmasdan o'zgartirishi — kod faqat «🛠 Botga qo'shish» bosilganda yoziladi.
 
 ## Anti-maqsadlar (shunday bo'lsa — muvaffaqiyatsizlik)
 
@@ -56,8 +56,24 @@ Bir xil/juda o'xshash bilim ikki marta kirmaydi (matn yaqinligi bo'yicha).
 - agentlar.js jamoa botlariga vazifa berganda saqlangan bilimlarni `kontekst` ga qo'shadi — botlarning kodini
   o'zgartirmasdan ham ular bilimdan foydalanadi.
 
-**Hisobot:** har kuni 20:00 (Toshkent) — kutilmoqda bo'lgan bilimlar ro'yxati, har birida ✅/❌; yangi narsa
-bo'lmasa xabar yuborilmaydi. `/bilimlar` — saqlangan bilimlar ro'yxati (o'chirish tugmasi bilan).
+**Hisobot:** har kuni belgilangan vaqtda (standart 20:00, Toshkent) — kutilmoqda bo'lgan bilimlar ro'yxati, har
+birida ✅/❌; yangi narsa bo'lmasa xabar yuborilmaydi.
+- Vaqtni Asadbek botdan o'zgartiradi (hisobot xabaridagi «🕗 Vaqtni o'zgartirish» tugmasi yoki `/bilim_vaqt 18:30`;
+  `/bilim_vaqt off` — kunlik hisobot o'chadi, tugma orqali ko'rish qoladi).
+- Asosiy klaviaturada «📚 Bilimlar» tugmasi: bosilsa kutmasdan hozirgi hisobot (kutilayotganlar ✅/❌ bilan) +
+  saqlangan bilimlar soni; «🔍 Hozir o'rgan» tugmasi — guruhlardan ajratishni darrov ishga tushiradi.
+- `/bilimlar` — saqlangan bilimlar ro'yxati (o'chirish tugmasi bilan).
+
+**🛠 Funksiya avtomatik qo'shiladi (to'liq avtonom):** `tur: funksiya` bilimida tugmalar ✅ Saqlash / 🛠 Botga
+qo'shish / ❌. «🛠 Botga qo'shish» bosilsa:
+1. server kompyuterdagi kuzatuvchiga `{amal: 'funksiya', matn}` yuboradi;
+2. kuzatuvchi telegram-bot repozitoriyasida alohida fon Claude Code ishga tushiradi (claude -p, --permission-mode
+   auto, --setting-sources project,local): funksiyani yozadi, `node --check` + mavjud mock sinovlar, commit
+   (o'zbekcha sarlavha) va push;
+3. tekshiruv o'tmasa — push qilinmaydi, o'zgarishlar bekor qilinadi, Asadbekka sababi yoziladi;
+4. push bo'lsa — server o'zini avtomatik yangilaydi (handleSelfUpdate), Asadbekka «✅ Qo'shildi: …, vN» + nima
+   o'zgargani.
+Kompyuter o'chiq bo'lsa — navbatda turadi va kompyuter yoqilganda bajariladi (Asadbekka aytiladi).
 
 ## Cheklovlar
 
