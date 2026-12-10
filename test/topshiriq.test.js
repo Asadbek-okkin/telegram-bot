@@ -101,6 +101,18 @@ test('muddat o\'tsa - guruhda teg bilan eslatma va egasiga xabar, faqat bir mart
   assert.strictEqual(yuborilgan.length, n);
 });
 
+test('internet uzilib eslatma yuborilmasa - keyingi tekshiruvda qayta urinadi (yo\'qolmaydi)', async () => {
+  yangi();
+  await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
+  const asl = tgStub.sendMessage;
+  tgStub.sendMessage = async () => { throw new Error('ETIMEDOUT'); };
+  await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
+  tgStub.sendMessage = asl;
+  yuborilgan.length = 0;
+  await tp.vaqtTekshir(T('2026-12-10T10:01:30Z'));
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && x[1] === String(guruh.id) && /⏰/.test(x[2])));
+});
+
 test('📞 qo\'ng\'iroq muddatdan 30 daqiqa keyin ham bajarilmasa ketadi (bir marta), username bo\'lsa unga', async () => {
   yangi();
   buyruqlar.length = 0;

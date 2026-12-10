@@ -86,6 +86,16 @@ test('jonli karta tushunarli: soxta jarayon chizig\'i yo\'q, sessiya nomi belgil
   assert.match(m, /🔧 Bajarilgan harakatlar: 1 ta/);
 });
 
+test('🧠 qaysi model ishlayotgani jonli kartada ko\'rinadi', async () => {
+  const sid = '44444444-4444-4444-4444-444444444444';
+  await sorov('/holat', { sid, holat: 'ishlayapti', model: 'claude-opus-5-5' });
+  const s = cs._sinov.sessiya(sid);
+  assert.match(cs.jarayonMatni(s, { matn: 'x' }, { boshlandi: Date.now(), iboraBosh: 0 }, 0), /🧠 Model: Opus 5\.5/);
+  assert.strictEqual(cs.modelNomi('claude-sonnet-5-5'), 'Sonnet 5.5');
+  assert.strictEqual(cs.modelNomi('claude-fable-5-2'), 'Fable 5.2');
+  assert.strictEqual(cs.modelNomi('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+});
+
 test('bo\'sh sessiya xabarni olib uyg\'onmasa - xabar yo\'qolmaydi, navbatga qaytadi va ogohlantiriladi', async () => {
   const sid = '11111111-1111-1111-1111-111111111111';
   await sorov('/holat', { sid, holat: 'tayyor', mavzu: 'SSH tunnel' });

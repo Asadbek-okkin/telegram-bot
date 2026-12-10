@@ -23,6 +23,7 @@ hech qachon o'zi ruxsat bermaydi. O'chirish: PM_TELEGRAM_APPROVAL_ENABLED=0.
 import ctypes
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -439,11 +440,33 @@ def sid_of(inp):
     return "".join(ch for ch in str(inp.get("session_id", "")) if ch.isalnum() or ch == "-")[:64]
 
 
+def transkript_modeli(inp):
+    """Sessiyada hozir ishlayotgan model (transkriptdagi oxirgi javobning "model" maydoni), masalan claude-opus-5-5."""
+    m = inp.get("model")
+    if isinstance(m, dict):
+        m = m.get("id")
+    if isinstance(m, str) and m.startswith("claude-"):
+        return m
+    yol = inp.get("transcript_path")
+    if not yol or not os.path.exists(yol):
+        return ""
+    try:
+        with open(yol, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 200000))
+            dum = f.read().decode("utf-8", "ignore")
+    except Exception:
+        return ""
+    t = re.findall(r'"model":"(claude-[a-z0-9.-]+)"', dum)
+    return t[-1] if t else ""
+
+
 def holat_yubor(inp, holat, izoh="", ol=False, timeout=4, **qo):
     sid = sid_of(inp)
     if not sid:
         return []
-    data = {"sid": sid, "loyiha": loyiha(inp), "mavzu": mavzu(inp), "holat": holat, "izoh": izoh, "ol": ol}
+    data = {"sid": sid, "loyiha": loyiha(inp), "mavzu": mavzu(inp), "holat": holat, "izoh": izoh, "ol": ol,
+            "model": transkript_modeli(inp)}
     royxat = jonli_sessiyalar()
     if royxat is not None:
         data["royxat"] = royxat  # server ro'yxatdagi boshqa (hook hali ishlamagan/yopilgan) sessiyalarni ham tuzatadi

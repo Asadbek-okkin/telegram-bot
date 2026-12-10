@@ -194,9 +194,12 @@ async function vaqtTekshir(now = Date.now()) {
       continue;
     }
     if (k.eslatildi) continue;
+    // guruhga yetmasa (internet uzildi...) - eslatildi qo'yilmaydi, keyingi daqiqada qayta urinadi
+    const r = await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true })
+      .catch((e) => ({ ok: false, description: e.message }));
+    if (!(r && r.ok) && (k.urinish = (k.urinish || 0) + 1) < 10) continue; // 10 marta yetmasa - guruhsiz davom
     k.eslatildi = now;
     ozgardi = true;
-    await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true });
     await tg.sendMessage(CHAT_ID, `⚠️ ${nomi(k.kim)} hali bajarmadi (${k.guruh}, muddat ${vaqtMatn(k.muddat)}):\n${k.matn}`);
     // 💬 «Claude Asadbek» akkaunti xodimga shaxsiy eslatma (guruhdagi ovozli xabar olib tashlandi — matn yetarli)
     akkauntga('xabar', kimgaManzil(k.kim), `⏰ Topshiriq muddati keldi:\n${k.matn}\n\nBajargan bo'lsangiz, «${k.guruh}» guruhidagi «✅ Bajarildi» tugmasini bosing.`);

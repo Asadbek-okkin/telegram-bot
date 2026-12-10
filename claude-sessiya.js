@@ -84,7 +84,7 @@ function royxat() {
   list.forEach((s, i) => {
     m += `\n${belgi(s)} ${i + 1}. ${nomi(s)}`;
     if (loyihalar.size > 1) m += `  📁 ${s.loyiha}`;
-    m += `\n      ${holatQisqa(s)}`;
+    m += `\n      ${holatQisqa(s)}${s.model ? ` · 🧠 ${modelNomi(s.model)}` : ''}`;
   });
   m += '\n\n👇 Sessiyani tanlang — natijasini ko\'rasiz va unga yozasiz.';
   return { list, matn: m + limitQatori() };
@@ -124,7 +124,7 @@ function mdTozala(t) {
 // Bitta sessiya kartasi: holat + oxirgi natija; karta ochiq turganda yozilgan matn shu sessiyaga ketadi.
 function karta(s) {
   const raqam = tartibli().findIndex((x) => x.sid === s.sid) + 1;
-  let m = `${belgi(s)} ${raqam}. ${nomi(s)}\n📁 ${s.loyiha} · ${holatQisqa(s)}`;
+  let m = `${belgi(s)} ${raqam}. ${nomi(s)}\n📁 ${s.loyiha} · ${holatQisqa(s)}${modelQator(s)}`;
   if (s.natija) {
     const nt = mdTozala(s.natija);
     const n = nt.length > 2500 ? '…' + nt.slice(-2500) : nt;
@@ -183,9 +183,17 @@ function harakatlarMatni(s) {
   return `\n\n🔧 Bajarilgan harakatlar: ${soni} ta\nOxirgilari:\n${s.qadamlar.map((q) => `${q.b} ${q.m}`).join('\n')}`;
 }
 
+// «claude-opus-5-5» -> «Opus 5.5», «claude-haiku-4-5-20251001» -> «Haiku 4.5»
+function modelNomi(id) {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?/.exec(String(id || ''));
+  if (!m) return String(id || '').slice(0, 40);
+  return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}`;
+}
+const modelQator = (s) => (s.model ? `\n🧠 Model: ${modelNomi(s.model)}` : '');
+
 function jarayonMatni(s, n, j, i) {
   const ibora = IBORALAR[(j.iboraBosh + i) % IBORALAR.length];
-  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n🗂 Sessiya: ${s.mavzu || s.loyiha}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
+  return `${ibora}… ⏱ ${vaqtMatni(Date.now() - j.boshlandi)}\n🗂 Sessiya: ${s.mavzu || s.loyiha}${modelQator(s)}\n\n💬 ${qisqaMatn(n.matn)}${harakatlarMatni(s)}`;
 }
 
 function jarayonTugat(sid, s) {
@@ -419,6 +427,7 @@ function holatKeldi(b) {
   const s = sessiyalar[sid] || { sid, boshlangan: Date.now(), navbat: [] };
   s.loyiha = String(b.loyiha || s.loyiha || 'loyiha').slice(0, 80);
   if (b.mavzu) s.mavzu = String(b.mavzu).slice(0, 120);
+  if (b.model) s.model = String(b.model).slice(0, 60);
   if (b.holat) s.holat = b.holat;
   // sessiya ishlayapti yoki navbatdagi javobini tugatdi (Stop + xabar) - tirik, berilgan xabarlar qabul qilingan
   if (b.holat === 'ishlayapti' || b.xabar) uygondi(s);
@@ -460,7 +469,7 @@ async function bildir(s, xabar, qaydQil = true) {
   if (qaydQil) statistika.qayd('claude_javob');
   let x = xabar.trim();
   if (x.length > 20000) x = '…(boshi qisqartirildi)\n' + x.slice(-20000);
-  const bosh = `🤖 Claude javobi — ${s.mavzu || s.loyiha}\n📁 ${s.loyiha}\n\n`;
+  const bosh = `🤖 Claude javobi — ${s.mavzu || s.loyiha}\n📁 ${s.loyiha}${modelQator(s)}\n\n`;
   const oxiri = "\n\n↩️ Javob yozing yoki 🎤 ovozli xabar yuboring — shu sessiyaga boradi va Claude davom etadi.";
   const qismlar = qismlarga(mdTozala(x) || '(matn yo‘q)');
   s.bildirishIdlar = [];
@@ -848,5 +857,5 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir,
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir, modelNomi,
   _sinov: { navbatgaQoy, sessiya: (sid) => sessiyalar[sid] } };
