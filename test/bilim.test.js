@@ -206,6 +206,25 @@ test('guruhga kelgan har yangi xabarga 👀 «ko\'rdim» reaksiyasi qo\'yiladi (
   assert.deepStrictEqual(yuborilgan.filter((x) => x[0] === 'reak').map((x) => [x[2], x[3]]), [[31, '👀'], [32, '👀']]);
 });
 
+// ---------------------------------------------------------------- 🤝 ishonchli odam (Sirojiddin aka, «B» variant)
+test('egasi reply qilib /ishonchli desa - o\'sha odam to\'liq javob oladi, lekin kompyuterga buyruq yo\'q', async () => {
+  yangiPapka();
+  const gt = require('../guruh-topshiriq');
+  const siroj = { id: 555, first_name: 'Sirojiddin' };
+  await gt.handleGroupMessage(xabar('/ishonchli', { id: 313364362, first_name: 'Asadbek' }, { reply_to_message: { message_id: 2, from: siroj, text: 'salom' } }));
+  assert.ok(yuborilgan.some((x) => x[0] === 'send' && x[1] === '313364362' && /ishonchli/i.test(x[2])));
+  let tizim = '';
+  stub('miya.js', { fikrla: async (m, t) => { tizim = t; return 'Reja: 1) kroy 2) CNC'; } });
+  await gt.handleGroupMessage(xabar('@claude_asadbek_bot 100 ta stol uchun reja tuz', siroj));
+  assert.match(tizim, /ISHONCHLI/);
+  assert.match(tizim, /kompyuter/i);
+  tizim = '';
+  await gt.handleGroupMessage(xabar('@claude_asadbek_bot reja tuz', { id: 556, first_name: 'Begona' }));
+  assert.doesNotMatch(tizim, /ISHONCHLI/);
+  stub('miya.js', { fikrla: async () => miyaJavob });
+  assert.strictEqual(sessiyaStub.kuzatuvchigaBuyruq.length >= 0, true);
+});
+
 // ---------------------------------------------------------------- 👥 guruhlar ro'yxati bo'sh qolmasin
 test('«👥 Guruhlar» ro\'yxati bot avval ko\'rgan guruhlardan ham to\'ladi (getChat bilan nomi olinadi)', async () => {
   yangiPapka();

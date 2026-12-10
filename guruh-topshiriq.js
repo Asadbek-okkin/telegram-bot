@@ -145,8 +145,27 @@ Bu virtual: haqiqiy sex, haqiqiy odamlar, haqiqiy kompyuter yoki dastgohga hech 
 Haqiqiy buyruqlar (kompyuter, fayl, server, bot sozlamalari, bilim daftari) - baribir faqat Asadbek akadan.
 Bu yerda javob 2-6 gap bo'lishi mumkin, kerak bo'lsa qisqa ro'yxat bilan.`;
 
-function suhbatTizim(aiGuruh = false) {
-  const asos = aiGuruh ? SUHBAT_TIZIM + '\n' + AI_MEBEL : SUHBAT_TIZIM;
+// 🤝 Ishonchli odamlar (Asadbek: «B» variant) - egasi guruhda reply qilib /ishonchli deydi (Telegram ID bo'yicha, ism emas).
+// Ular to'liq javob/maslahat oladi, lekin kompyuter/fayl/server buyrug'i yo'q (bu faqat egasidan).
+const ISHONCHLI_FAYL = require('path').join(__dirname, 'data', 'ishonchli.json');
+let ishonchli = {};
+try { ishonchli = JSON.parse(require('fs').readFileSync(ISHONCHLI_FAYL, 'utf8')) || {}; } catch {}
+function ishonchliSaqla() {
+  try {
+    require('fs').mkdirSync(require('path').dirname(ISHONCHLI_FAYL), { recursive: true });
+    require('fs').writeFileSync(ISHONCHLI_FAYL, JSON.stringify(ishonchli));
+  } catch (e) { console.error('ishonchli saqlash:', e.message); }
+}
+const ISHONCHLI = (ism) => `
+ISHONCHLI HAMKASB: bu xabar egasi - Asadbek akaning ishonchli hamkasbi (${ism}). Uning savol va topshiriqlariga to'liq,
+mazmunli javob ber: maslahat, reja, taxminiy hisob-kitob, matn, tushuntirish - kerak bo'lsa qisqa ro'yxat bilan; «1-2 gap»
+qoidasi unga tegishli emas (lekin cho'zma). Unga «faqat Asadbek akadan olaman» deb rad etma.
+Faqat kompyuter, fayllar, Bazis fayllari, server, bot sozlamalari bilan bog'liq ishni qila olmaysan - bunday so'rov bo'lsa,
+buni Asadbek aka orqali qilish mumkinligini qisqa ayt.`;
+
+function suhbatTizim(aiGuruh = false, ishonchliIsm = null) {
+  let asos = aiGuruh ? SUHBAT_TIZIM + '\n' + AI_MEBEL : SUHBAT_TIZIM;
+  if (ishonchliIsm) asos += '\n' + ISHONCHLI(ishonchliIsm);
   const b = require('./bilim').kontekst();
   return b ? `${asos}\n\nJamoa bilimlari (Asadbek tasdiqlagan, kerak bo'lsa tayan):\n${b}` : asos;
 }
@@ -156,17 +175,18 @@ const NOMI_ATALDI = /claude\s*['‘’`ʻʼ]?\s*(ingiz|ing\b|ingga|ingni|ingdan|
 const tarixlar = new Map(); // guruh id -> [{role, content}]
 const javoblar = []; // {gid, kim, vaqt}
 
-function suhbatRuxsat(gid, kim) {
+function suhbatRuxsat(gid, kim, ishonchliMi = false) {
   const chegara = Date.now() - 10 * 60 * 1000;
   while (javoblar.length && javoblar[0].vaqt < chegara) javoblar.shift();
   const g = javoblar.filter((j) => j.gid === gid);
-  return g.length < 10 && g.filter((j) => j.kim === kim).length < 4;
+  return g.length < (ishonchliMi ? 20 : 10) && g.filter((j) => j.kim === kim).length < (ishonchliMi ? 12 : 4);
 }
 
 async function suhbat(message, matn) {
   const gid = String(message.chat.id);
   const kim = String(message.from.id);
-  if (!suhbatRuxsat(gid, kim)) return true; // jim: cheksiz aylanib qolmasin
+  const ishIsm = ishonchli[kim] || null;
+  if (!suhbatRuxsat(gid, kim, !!ishIsm)) return true; // jim: cheksiz aylanib qolmasin
   const r = message.reply_to_message;
   const u = await username();
   let kirish = `${kimNomi(message.from)}: ${matn || '(faqat teg qildi)'}`;
@@ -180,12 +200,12 @@ async function suhbat(message, matn) {
   let javob = '';
   try {
     const ai = await aiGuruhmi(gid).catch(() => false);
-    javob = String((await require('./miya').fikrla(tarix.slice(-16), suhbatTizim(ai))) || '').trim();
+    javob = String((await require('./miya').fikrla(tarix.slice(-16), suhbatTizim(ai, ishIsm))) || '').trim();
   } catch (e) {
     console.error('guruh suhbat:', e.message);
   }
   if (!javob || /Sen «Claude Asadbek»|Qoidalar:/.test(javob)) return true; // AI ishlamadi yoki ko'rsatmani qaytardi - jim
-  javob = soxtaTeg(require('./claude-sessiya').mdTozala(javob)).slice(0, 1500);
+  javob = soxtaTeg(require('./claude-sessiya').mdTozala(javob)).slice(0, ishIsm ? 3500 : 1500);
   tarix.push({ role: 'assistant', content: javob });
   tarixlar.set(gid, tarix.slice(-20));
   // Sirojiddinning «Claude»iga javob - @username bilan teg ham qilamiz: u teg orqali sezib, suhbatni davom ettirsin
@@ -491,6 +511,23 @@ async function handleGroupMessage(message) {
     if (m === null && message.from.first_name === 'Claude' && message.text && (await aiGuruhmi(message.chat.id))) m = message.text.trim();
     if (m === null) return false;
     return suhbat(message, m);
+  }
+  // 🤝 egasi birovning xabariga reply qilib /ishonchli (yoki /ishonchsiz) desa
+  const ib = String(message.text || '').match(/^\/(ishonchli|ishonchsiz)(?:@\w+)?$/i);
+  if (ib) {
+    const kimga = message.reply_to_message && message.reply_to_message.from;
+    tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => {});
+    if (!kimga || kimga.is_bot || String(kimga.id) === CHAT_ID) {
+      await tg.sendMessage(CHAT_ID, `🤝 ${ib[1]}: odamning guruhdagi xabariga reply qilib yozing.`);
+      return true;
+    }
+    const ism = kimNomi(kimga);
+    if (/^ishonchli$/i.test(ib[1])) ishonchli[String(kimga.id)] = ism; else delete ishonchli[String(kimga.id)];
+    ishonchliSaqla();
+    await tg.sendMessage(CHAT_ID, /^ishonchli$/i.test(ib[1])
+      ? `🤝 ${ism} endi ishonchli: savol va topshiriqlariga to'liq javob beraman (kompyuteringizga kirmayman). Bekor qilish: uning xabariga reply qilib /ishonchsiz`
+      : `🤝 ${ism} ishonchlilar ro'yxatidan chiqarildi.`);
+    return true;
   }
   // 🗑 botning guruhdagi xabariga reply qilib «o'chir» deyilsa - o'sha xabar va buyruqning o'zi o'chiriladi
   const rp = message.reply_to_message;
