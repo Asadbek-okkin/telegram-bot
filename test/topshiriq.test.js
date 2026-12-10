@@ -101,27 +101,27 @@ test('muddat o\'tsa - guruhda teg bilan eslatma va egasiga xabar, faqat bir mart
   assert.strictEqual(yuborilgan.length, n);
 });
 
-test('📞 muddat o\'tsa xodimga akkaunt orqali qo\'ng\'iroq buyrug\'i ham ketadi (bir marta)', async () => {
+test('📞 qo\'ng\'iroq muddatdan 30 daqiqa keyin ham bajarilmasa ketadi (bir marta), username bo\'lsa unga', async () => {
   yangi();
   buyruqlar.length = 0;
   await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
   await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
-  await tp.vaqtTekshir(T('2026-12-10T10:05:00Z'));
+  assert.strictEqual(buyruqlar.filter((b) => b.amal === 'qongiroq').length, 0); // muddat zahoti — hali qo'ng'iroq yo'q
+  await tp.vaqtTekshir(T('2026-12-10T10:31:00Z'));
+  await tp.vaqtTekshir(T('2026-12-10T10:45:00Z'));
   const q = buyruqlar.filter((b) => b.amal === 'qongiroq');
   assert.strictEqual(q.length, 1);
-  assert.strictEqual(String(q[0].kimga), '42');
+  assert.strictEqual(String(q[0].kimga), ishchi.username || '42');
   assert.match(q[0].matn, /stol oyoqlarini kes/);
 });
 
-test('🎙 muddat o\'tsa guruhga akkauntdan ovozli eslatma ham ketadi', async () => {
+test('🔕 muddat o\'tganda guruhga ovozli xabar ketmaydi (matn eslatmasi yetarli)', async () => {
   yangi();
   buyruqlar.length = 0;
   await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
   await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
-  const o = buyruqlar.filter((b) => b.amal === 'ovozli');
-  assert.strictEqual(o.length, 1);
-  assert.strictEqual(String(o[0].kimga), String(guruh.id));
-  assert.match(o[0].matn, /Bobur/);
+  await tp.vaqtTekshir(T('2026-12-10T10:31:00Z'));
+  assert.strictEqual(buyruqlar.filter((b) => b.amal === 'ovozli').length, 0);
 });
 
 test('🎙 egasi guruhda /ovoz matn yozsa - akkaunt shu guruhga ovozli xabar yuboradi, buyruq o\'chiriladi', async () => {
@@ -142,7 +142,7 @@ test('💬 topshiriq berilganda va muddati o\'tganda xodimga shaxsiy xabar ham b
   await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
   let x = buyruqlar.filter((b) => b.amal === 'xabar');
   assert.strictEqual(x.length, 1);
-  assert.strictEqual(String(x[0].kimga), '42');
+  assert.strictEqual(String(x[0].kimga), 'bobur_usta'); // username raqamli id'dan ishonchli
   assert.match(x[0].matn, /stol oyoqlarini kes/);
   assert.match(x[0].matn, /15:00/);
   await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
