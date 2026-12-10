@@ -216,6 +216,9 @@ setInterval(() => { // har 10 soniyada ishlayotgan xabarlarni yangilaymiz (Teleg
 function navbatniOl(s) {
   const x = s.navbat || [];
   s.navbat = [];
+  // 👥 guruh topshirig'i: Claude keyingi javob berganda javob guruhga ham yoziladi (holatKeldi)
+  const guruhlar = x.filter((n) => n.guruh).map((n) => n.guruh);
+  if (guruhlar.length) s.guruhKutadi = [...(s.guruhKutadi || []), ...guruhlar];
   const yangi = x.filter((n) => n.ackId);
   if (yangi.length) {
     const j = jarayonlar.get(s.sid)
@@ -393,7 +396,14 @@ function holatKeldi(b) {
   sessiyalar[sid] = s;
   // Claude javobini yubordi (tayyor/kutyapti + natija) — avvalgi «ishlayapti» xabarlari «✅ Bajarildi» bo'ladi;
   // shu hisobotda yangi xabar olinsa (b.ol) — u uchun yangi jarayon pastda boshlanadi
-  if (b.xabar && b.holat && b.holat !== 'ishlayapti') jarayonTugat(sid, s);
+  if (b.xabar && b.holat && b.holat !== 'ishlayapti') {
+    jarayonTugat(sid, s);
+    if ((s.guruhKutadi || []).length) { // 👥 guruhdan kelgan topshiriq javobi - guruhdagi asl xabarga reply
+      const g = s.guruhKutadi;
+      s.guruhKutadi = [];
+      guruhgaJavob(g, String(b.xabar)).catch((e) => console.error('guruhga javob:', e.message));
+    }
+  }
   const xabarlar = b.ol ? navbatniOl(s) : [];
   saqla();
   if (b.bildir) bildir(s, String(b.xabar || '')).catch((e) => console.error('claude-sessiya bildir:', e.message));
@@ -436,9 +446,9 @@ async function bildir(s, xabar, qaydQil = true) {
   saqla();
 }
 
-function navbatgaQoy(s, text, ackId, asilId) {
+function navbatgaQoy(s, text, ackId, asilId, guruh) {
   s.navbat = s.navbat || [];
-  s.navbat.push({ matn: text, ackId, asilId });
+  s.navbat.push(guruh ? { matn: text, ackId, asilId, guruh } : { matn: text, ackId, asilId });
   saqla();
   kutuvchigaBer(s.sid);
 }
@@ -789,4 +799,41 @@ async function rasmCallback(cq, data, msgId) {
   return true;
 }
 
-module.exports = { KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };
+// ---------------------------------------------------------------- 👥 guruh topshiriqlari (guruh-topshiriq.js)
+function sessiyalarRoyxati() {
+  return tartibli().map((s) => ({ sid: s.sid, nomi: nomi(s), holat: s.holat }));
+}
+
+// Asadbek tasdiqlagan guruh topshirig'i: ackId - shaxsiy chatdagi karta (jarayon xabariga aylanadi)
+function tashqiYubor(bosh, text, ackId, guruh) {
+  const s = Object.values(sessiyalar).find((x) => x.sid.startsWith(bosh));
+  if (!s) return false;
+  statistika.qayd('claude_xabar');
+  if (ackId) tg.editMessageText(CHAT_ID, ackId, `📨 Yuborildi → ${nomi(s)}\n💬 ${qisqaMatn(text)}`).catch(() => {});
+  navbatgaQoy(s, text, ackId, null, guruh);
+  return true;
+}
+
+async function guruhgaJavob(guruhlar, xabar) {
+  let x = mdTozala(xabar.trim()) || '(matn yo‘q)';
+  if (x.length > 12000) x = '…' + x.slice(-12000);
+  const qismlar = qismlarga(x);
+  for (const g of guruhlar) {
+    for (let i = 0; i < qismlar.length; i++) {
+      const bosh = i === 0 ? '🤖 Claude javobi:\n\n' : '';
+      const tartib = qismlar.length > 1 ? `(${i + 1}/${qismlar.length}) ` : '';
+      await tg.sendMessage(g.chatId, bosh + tartib + qismlar[i], i === 0 ? { reply_to_message_id: g.msgId, allow_sending_without_reply: true } : {});
+    }
+    tg.reaksiya(g.chatId, g.msgId, '👌');
+  }
+}
+
+// Telegram faylini (rasm) sessiya rasmlari papkasiga saqlaydi -> [[rasm:id]] uchun id
+async function rasmSaqla(fileId) {
+  fs.mkdirSync(RASM_PAPKA, { recursive: true });
+  const id = require('crypto').randomBytes(8).toString('hex');
+  fs.writeFileSync(path.join(RASM_PAPKA, `${id}.jpg`), await tg.faylYukla(fileId));
+  return id;
+}
+
+module.exports = { sessiyalarRoyxati, tashqiYubor, rasmSaqla, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa };

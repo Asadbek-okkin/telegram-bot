@@ -376,6 +376,7 @@ async function pollLoop() {
           joriyOffset = offset;
           if (update.callback_query) {
             const cq = update.callback_query;
+            if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./guruh-topshiriq').handleCallback(cq))) continue; // 👥 guruh topshirig'i tasdig'i
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSavol.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSessiya.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await statistika.handleCallback(cq))) continue;
@@ -419,6 +420,7 @@ async function pollLoop() {
           } else if (message.chat.type === 'group' || message.chat.type === 'supergroup') {
             if (await require('./klaviatura-xizmat').guruhXabari(message)) continue; // ⌨️ /klaviatura_guruh, /klaviatura_stat
             if (await botlar.handleGroupMessage(message)) continue; // 🛡 botlar taxtasi guruhi
+            if (await require('./guruh-topshiriq').handleGroupMessage(message)) continue; // 👥 teg/reply -> Claude Code (tasdiq bilan)
             await moderator.handleGroupMessage(message);
           }
         }
