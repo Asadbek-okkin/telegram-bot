@@ -9,7 +9,8 @@ const stub = (nom, exp) => {
   const p = require.resolve(path.join(ROOT, nom));
   require.cache[p] = { id: p, filename: p, loaded: true, exports: exp };
 };
-stub('telegram-api.js', { apiCall: async () => ({ ok: true }), sendMessage: async () => ({ ok: true }), editMessageText: async () => ({ ok: true }), answerCallbackQuery: async () => ({}), reaksiya: async () => {} });
+const yuborilgan = [];
+stub('telegram-api.js', { apiCall: async () => ({ ok: true }), sendMessage: async (c, t, e) => { yuborilgan.push([t, e]); return { ok: true, result: { message_id: 500 + yuborilgan.length } }; }, editMessageText: async () => ({ ok: true }), answerCallbackQuery: async () => ({}), reaksiya: async () => {} });
 stub('statistika.js', { qayd: () => {} });
 process.env.CLAUDE_SESSIYA_FAYL = path.join(require('os').tmpdir(), `cs-sinov-${process.pid}.json`);
 const cs = require('../claude-sessiya');
@@ -109,6 +110,21 @@ test('har sessiyaning o\'z rangli belgisi bor va unga o\'zingiz nom bera olasiz 
   const j = cs.jarayonMatni(s, { matn: 'x' }, { boshlandi: Date.now(), iboraBosh: 0 }, 0);
   assert.match(j, new RegExp(`${r} Botni kuchaytirish`));
   assert.doesNotMatch(j, /Guruh boti buyruqlari/);
+});
+
+test('↩️ har «Claude javobi» ostida «shu sessiyaga javob» tugmasi — bosilsa keyingi matn aynan o\'sha sessiyaga ketadi', async () => {
+  const a = '66666666-6666-6666-6666-666666666666';
+  const b = '77777777-7777-7777-7777-777777777777';
+  await sorov('/holat', { sid: a, holat: 'tayyor', mavzu: 'A sessiya', xabar: 'A dan savol?', bildir: true });
+  await sorov('/holat', { sid: b, holat: 'tayyor', mavzu: 'B sessiya', xabar: 'B dan savol?', bildir: true });
+  await new Promise((r) => setTimeout(r, 20));
+  const aJavob = yuborilgan.find(([t]) => /A dan savol/.test(t));
+  const tugma = JSON.stringify(aJavob[1] && aJavob[1].reply_markup);
+  assert.match(tugma, new RegExp(`cs:jav:${a.slice(0, 12)}`));
+  await cs.handleCallback({ id: 'c', data: `cs:jav:${a.slice(0, 12)}`, message: { message_id: 9 } });
+  assert.strictEqual(await cs.handleMessage({ message_id: 10, text: 'A ga javobim' }), true);
+  assert.deepStrictEqual(cs._sinov.sessiya(a).navbat.map((n) => n.matn), ['A ga javobim']);
+  assert.deepStrictEqual(cs._sinov.sessiya(b).navbat || [], []);
 });
 
 test('bo\'sh sessiya xabarni olib uyg\'onmasa - xabar yo\'qolmaydi, navbatga qaytadi va ogohlantiriladi', async () => {

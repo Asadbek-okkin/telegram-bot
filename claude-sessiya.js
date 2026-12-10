@@ -494,8 +494,11 @@ async function bildir(s, xabar, qaydQil = true) {
   s.bildirishIdlar = [];
   for (let i = 0; i < qismlar.length; i++) {
     const tartib = qismlar.length > 1 ? `(${i + 1}/${qismlar.length}) ` : '';
-    const matn = (i === 0 ? bosh : '') + tartib + qismlar[i] + (i === qismlar.length - 1 ? oxiri : '');
-    const r = await tg.sendMessage(CHAT_ID, matn);
+    const oxirgi = i === qismlar.length - 1;
+    const matn = (i === 0 ? bosh : '') + tartib + qismlar[i] + (oxirgi ? oxiri : '');
+    // ↩️ bir nechta sessiya javob bersa - tugma qaysi sessiyaga yozayotganingizni aniq belgilaydi
+    const r = await tg.sendMessage(CHAT_ID, matn, oxirgi ? { reply_markup: { inline_keyboard: [[
+      { text: `↩️ ${sNom(s).slice(0, 40)} — javob yozish`, callback_data: `cs:jav:${s.sid.slice(0, 12)}` }]] } } : undefined);
     if (r && r.ok) {
       s.bildirishId = r.result.message_id;
       s.bildirishIdlar.push(r.result.message_id);
@@ -594,6 +597,15 @@ async function handleCallback(cq) {
   const data = cq.data || '';
   if (!data.startsWith('cs:')) return false;
   const msgId = cq.message.message_id;
+  if (data.startsWith('cs:jav:')) { // ↩️ «Claude javobi» ostidagi tugma: keyingi matn/ovoz shu sessiyaga
+    const s = Object.values(sessiyalar).find((x) => x.sid.startsWith(data.slice(7)));
+    if (!s) { await tg.answerCallbackQuery(cq.id, { text: 'Bu sessiya yopilgan' }); return true; }
+    yozishSid = s.sid;
+    nomKutSid = null;
+    await tg.answerCallbackQuery(cq.id, { text: `✍️ Yozing — ${nomi(s)} ga boradi` });
+    await tg.sendMessage(CHAT_ID, `✍️ ${sNom(s)} sessiyasiga javobingizni yozing yoki 🎤 ovozli yuboring:`);
+    return true;
+  }
   if (data.startsWith('cs:nom:')) { // ✏️ sessiyaga o'zingiz nom berasiz - hamma xabarda shu nom ko'rinadi
     const s = Object.values(sessiyalar).find((x) => x.sid.startsWith(data.slice(7)));
     await tg.answerCallbackQuery(cq.id);
