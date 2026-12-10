@@ -113,12 +113,24 @@ function qurilmaBelgila(req, q, v, a) {
 
 // ---------- ovozni matnga aylantirish (Gemini) ----------
 const ovozKunlik = new Map(); // qurilma|kun -> soni
-function ovozMatni(audio, til) {
+// 🌐 Ovozli tarjima (sinov): o'zbek/rus/ingliz tilida gapiriladi, boshqa tilda matn qaytadi.
+// avto: o'zbekcha -> ruscha, ruscha/inglizcha -> o'zbekcha; uz/ru/en: qaysi tilda gapirilsa ham shu tilga.
+const TIL_NOMI = { uz: "o'zbek (lotin yozuvi, o', g', sh, ch harflari bilan)", ru: 'rus', en: 'ingliz' };
+function tarjimaKorsatma(tarjima) {
+  const qoida = tarjima === 'avto'
+    ? "Agar o'zbekcha gapirilgan bo'lsa - rus tiliga tarjima qil. Agar ruscha yoki inglizcha gapirilgan bo'lsa - " +
+      `${TIL_NOMI.uz} tiliga tarjima qil.`
+    : `Qaysi tilda gapirilgan bo'lmasin (o'zbek, rus yoki ingliz), ${TIL_NOMI[tarjima]} tiliga tarjima qil.`;
+  return `Bu ovozni tingla va aytilgan gapni tarjima qil. ${qoida} Ma'nosini to'liq va tabiiy saqla, tinish belgilarini qo'y. ` +
+    "Faqat tarjima matnini qaytar - asl matn, izoh yoki tushuntirish yozma. Hech narsa eshitilmasa bo'sh qaytar.";
+}
+
+function ovozMatni(audio, til, tarjima) {
   return new Promise((resolve, reject) => {
     const kalit = process.env.PM_GEMINI_API_KEY;
     if (!kalit) return reject(new Error("Gemini kaliti yo'q"));
     const model = process.env.PM_GEMINI_MODEL || 'gemini-2.5-flash';
-    const korsatma = til === 'ru' ? 'Транскрибируй это аудио дословно на русском. Верни только текст.'
+    const korsatma = tarjima ? tarjimaKorsatma(tarjima) : til === 'ru' ? 'Транскрибируй это аудио дословно на русском. Верни только текст.'
       : til === 'en' ? 'Transcribe this audio verbatim in English. Return only the text.'
         : "Bu ovozni so'zma-so'z o'zbek tilida matnga aylantir. Sof o'zbek adabiy imlosida, lotin yozuvida yoz " +
           "(o', g', sh, ch harflari bilan; tinish belgilarini qo'y). Faqat aytilgan matnni qaytar, izoh yozma. " +
@@ -161,7 +173,8 @@ function ovozQabul(req, res) {
     if (hajm < 500) return json(res, 400, { xato: 'ovoz juda qisqa' });
     qurilmaBelgila(req, q, req.headers['x-v'], null);
     const til = ['uz', 'ru', 'en'].includes(req.headers['x-til']) ? req.headers['x-til'] : 'uz';
-    ovozMatni(Buffer.concat(b), til)
+    const tarjima = ['avto', 'uz', 'ru', 'en'].includes(req.headers['x-tarjima']) ? req.headers['x-tarjima'] : null;
+    ovozMatni(Buffer.concat(b), til, tarjima)
       .then((matn) => { yigim.ovozSoni = (yigim.ovozSoni || 0) + 1; saqla(); json(res, 200, { matn }); })
       .catch((e) => { console.error('klaviatura ovoz:', e.message); json(res, 502, { xato: 'tanib bolmadi' }); });
   });
