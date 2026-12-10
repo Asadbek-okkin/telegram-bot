@@ -108,6 +108,29 @@ test('📞 muddat o\'tsa xodimga akkaunt orqali qo\'ng\'iroq buyrug\'i ham ketad
   assert.match(q[0].matn, /stol oyoqlarini kes/);
 });
 
+test('🎙 muddat o\'tsa guruhga akkauntdan ovozli eslatma ham ketadi', async () => {
+  yangi();
+  buyruqlar.length = 0;
+  await tp.handleGroupMessage(buyruq('/topshiriq stol oyoqlarini kes 15:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z'));
+  await tp.vaqtTekshir(T('2026-12-10T10:00:30Z'));
+  const o = buyruqlar.filter((b) => b.amal === 'ovozli');
+  assert.strictEqual(o.length, 1);
+  assert.strictEqual(String(o[0].kimga), String(guruh.id));
+  assert.match(o[0].matn, /Bobur/);
+});
+
+test('🎙 egasi guruhda /ovoz matn yozsa - akkaunt shu guruhga ovozli xabar yuboradi, buyruq o\'chiriladi', async () => {
+  yangi();
+  buyruqlar.length = 0;
+  assert.strictEqual(await tp.handleGroupMessage(buyruq('/ovoz Ertaga ish soat 8 da boshlanadi')), true);
+  const o = buyruqlar.find((b) => b.amal === 'ovozli');
+  assert.ok(o);
+  assert.strictEqual(String(o.kimga), String(guruh.id));
+  assert.match(o.matn, /soat 8/);
+  assert.ok(yuborilgan.some((x) => x[0] === 'api' && x[1] === 'deleteMessage'));
+  assert.strictEqual(await tp.handleGroupMessage({ ...buyruq('/ovoz salom'), from: ishchi }), false);
+});
+
 test('📞 /qongiroq matn - egasiga sinov qo\'ng\'irog\'i', async () => {
   buyruqlar.length = 0;
   yuborilgan.length = 0;

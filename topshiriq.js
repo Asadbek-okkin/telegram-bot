@@ -66,6 +66,15 @@ Xodim «✅ Bajarildi» ni bosadi; muddat o'tsa guruhda eslataman va sizga aytam
 /topshiriqlar — ochiq topshiriqlar ro'yxati.`;
 
 async function handleGroupMessage(message, now = Date.now()) {
+  // 🎙 /ovoz matn (faqat egasi) - «Claude Asadbek» akkaunti shu guruhga ovozli xabar yuboradi
+  const ov = String(message.text || '').match(/^\/ovoz(?:@\w+)?\s+([\s\S]+)$/i);
+  if (ov) {
+    if (!message.from || String(message.from.id) !== CHAT_ID) return false;
+    tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => {});
+    const r = await akkauntga('ovozli', String(message.chat.id), ov[1].trim().slice(0, 600));
+    if (!r || !r.ok) await tg.sendMessage(CHAT_ID, `⚠️ Ovozli xabar yuborilmadi: ${(r && r.xato) || "kompyuter bilan aloqa yo'q"}`);
+    return true;
+  }
   const b = String(message.text || '').match(/^\/(?:topshiriq|vazifa)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
   if (!b || !message.from || String(message.from.id) !== CHAT_ID) return false;
   let matn = (b[1] || '').trim();
@@ -126,6 +135,7 @@ async function vaqtTekshir(now = Date.now()) {
     await tg.sendMessage(k.gid, `⏰ ${teg(k.kim)}, topshiriq muddati keldi:\n${esc(k.matn)}\nBajargan bo'lsangiz «✅ Bajarildi» ni bosing.`, { parse_mode: 'HTML', reply_to_message_id: k.msgId, allow_sending_without_reply: true });
     await tg.sendMessage(CHAT_ID, `⚠️ ${nomi(k.kim)} hali bajarmadi (${k.guruh}, muddat ${vaqtMatn(k.muddat)}):\n${k.matn}`);
     // 📞 «Claude Asadbek» akkaunti xodimga qo'ng'iroq qilib eslatadi (kompyuter o'chiq bo'lsa - jim o'tadi)
+    akkauntga('ovozli', k.gid, `${k.kim.ism || nomi(k.kim)}, topshiriq muddati keldi: ${k.matn}. Bajargan bo'lsangiz, bajarildi tugmasini bosing.`);
     qongiroq(k.kim.id || k.kim.username, `${k.kim.ism || ''}, assalomu alaykum. Asadbek aka bergan topshiriq muddati keldi: ${k.matn}. Bajargan bo'lsangiz, guruhda bajarildi tugmasini bosing.`);
   }
   // 7 kundan eski yopilganlarni tozalaymiz
@@ -137,10 +147,11 @@ async function vaqtTekshir(now = Date.now()) {
 const ochiqlar = () => royxat.filter((k) => k.holat === 'ochiq');
 
 // 📞 kompyuterdagi akkauntga qo'ng'iroq buyrug'i (kuzatuvchi orqali)
-function qongiroq(kimga, matn) {
+function akkauntga(amal, kimga, matn) {
   if (!kimga) return Promise.resolve({ ok: false });
-  return require('./claude-sessiya').kuzatuvchigaBuyruq({ amal: 'qongiroq', kimga, matn }, 30000).catch(() => ({ ok: false }));
+  return require('./claude-sessiya').kuzatuvchigaBuyruq({ amal, kimga, matn }, 30000).catch(() => ({ ok: false }));
 }
+const qongiroq = (kimga, matn) => akkauntga('qongiroq', kimga, matn);
 
 async function handleText(chatId, text) {
   if (String(chatId) !== CHAT_ID) return false;

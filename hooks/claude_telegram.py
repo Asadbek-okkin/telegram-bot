@@ -1059,7 +1059,7 @@ _funksiya_qulf = None
 AKKAUNT_NAVBAT = r"C:\ProgramData\KompyuterAgent\akkaunt-navbat"
 
 
-def qongiroq_navbatga(kimga, matn):
+def qongiroq_navbatga(kimga, matn, tur="qongiroq"):
     """📞 akkaunt.py (claude-akkaunt) navbatiga qo'ng'iroq buyrug'i. Akkaunt ishlamayotgan bo'lsa - xato qaytadi."""
     import time as _t
     if not kimga or not matn.strip():
@@ -1072,7 +1072,7 @@ def qongiroq_navbatga(kimga, matn):
         return {"ok": False, "xato": "akkaunt ishlamayapti"}
     os.makedirs(AKKAUNT_NAVBAT, exist_ok=True)
     with open(os.path.join(AKKAUNT_NAVBAT, f"bot-{int(_t.time() * 1000)}.json"), "w", encoding="utf-8") as f:
-        json.dump({"amal": "qongiroq", "kimga": kimga, "matn": matn[:600], "muddat": 50}, f, ensure_ascii=False)
+        json.dump({"amal": tur, "kimga": kimga, "matn": matn[:600], "muddat": 50}, f, ensure_ascii=False)
     return {"ok": True}
 
 
@@ -1272,6 +1272,8 @@ def vs_tsikl():
                 r = ertalabki_xulosa()
             elif amal == "qongiroq":  # 📞 «Claude Asadbek» akkaunti qo'ng'iroq qilib, matnni ovoz bilan o'qiydi
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
+            elif amal == "ovozli":  # 🎙 akkaunt guruhga/odamga ovozli xabar yuboradi
+                r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur="ovozli")
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
                 r = limit_bilan_loyihalar()
             elif amal == "qayta_yukla":  # 🔁 kompyuterni qayta yuklash (Windows'ga kirgan foydalanuvchi nomidan)
