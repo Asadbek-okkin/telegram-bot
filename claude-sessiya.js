@@ -104,6 +104,7 @@ function qisqart(t, n) {
 
 function tugmalar(list) {
   const q = list.slice(0, 10).map((s, i) => [{ text: `${belgi(s)} ${i + 1}. ${qisqart(nomi(s), 34)}`, callback_data: `cs:och:${s.sid.slice(0, 12)}` }]);
+  q.push([{ text: '🧩 Yopilgan sessiyani ochish', callback_data: 'cs:vs' }]); // avval faqat «Kompyuter» panelida edi
   q.push([{ text: '📊 Limit', callback_data: 'cs:limit' }, { text: '🔄 Yangilash', callback_data: 'cs:yangila' }]);
   return { inline_keyboard: q };
 }

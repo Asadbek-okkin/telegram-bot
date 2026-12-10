@@ -90,7 +90,7 @@ async function yangila() {
 // "🤖 Claude Code" ro'yxati ostidagi bir qator
 function qisqa() {
   if (!holat || !holat.vaqt) return '';
-  const f = (w) => (w ? `${w.foiz.toFixed(0)}%` : '—');
+  const f = (w) => (w ? `${w.foiz.toFixed(0)}%` : "cheklov yo'q");
   return `📊 Limit: haftalik ${f(holat.seven_day)} · 5 soatlik ${f(holat.five_hour)}`;
 }
 
