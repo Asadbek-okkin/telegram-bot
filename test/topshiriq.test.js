@@ -35,6 +35,11 @@ test('muddat: soat, ertaga, N soat, standart 17:30 (Toshkent vaqti)', () => {
   assert.strictEqual(tp.muddatAjrat('omborni tartibla', now).muddat, T('2026-12-10T12:30:00Z'));
   assert.strictEqual(tp.muddatAjrat('omborni tartibla', T('2026-12-10T13:00:00Z')).muddat, T('2026-12-11T12:30:00Z')); // 18:00 dan keyin - ertaga
   assert.strictEqual(tp.muddatAjrat('eshikni yop 8:00', now).muddat, T('2026-12-11T03:00:00Z')); // o'tib ketgan soat - ertaga
+  // o'lchamlar muddat emas: «1.20 lik stol», «3 soatlik ish» matnda qoladi
+  assert.strictEqual(tp.muddatAjrat('1.20 lik stol yasa', now).matn, '1.20 lik stol yasa');
+  assert.strictEqual(tp.muddatAjrat('3 soatlik ishni boshla', now).matn, '3 soatlik ishni boshla');
+  assert.strictEqual(tp.muddatAjrat('kroy ertaga 9.30', now).muddat, T('2026-12-11T04:30:00Z')); // nuqta faqat «ertaga/bugun/soat» bilan
+  assert.strictEqual(tp.muddatAjrat('3 soatdan keyin qadoqla', now).muddat, now + 3 * 3600e3);
 });
 
 test('egasi xodim xabariga reply qilib /topshiriq yozsa - guruhda teg bilan topshiriq va ✅ tugmasi chiqadi', async () => {

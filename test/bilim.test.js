@@ -298,6 +298,22 @@ test('2+ bilim kutilsa «✅ Hammasini saqlash» tugmasi chiqadi va bosilsa hamm
   assert.strictEqual(bilim.royxat('kutilmoqda').length, 0);
 });
 
+test('mebel so\'zlari («kroy kartasi», «plastik») maxfiy deb rad etilmaydi, bank kartasi esa rad etiladi', () => {
+  yangiPapka();
+  assert.ok(!bilim.MAXFIY.test('Kroy kartasida kromka tomonini belgilash kerak'));
+  assert.ok(!bilim.MAXFIY.test('Stoleshnitsa plastik bilan qoplanadi'));
+  assert.ok(bilim.MAXFIY.test('Bank kartasi raqami shu yerda'));
+});
+
+test('«✅ Hammasini saqlash» faqat ekranda ko\'ringan (oxirgi 15 ta) bilimni saqlaydi', async () => {
+  yangiPapka();
+  for (let i = 1; i <= 17; i++) bilim.qosh({ matn: `Ko'rinish sinovi bilimi raqam ${i}`, tur: 'bilim', manba: 'guruh' });
+  const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 8, chat: { id: Number(EGA) } } });
+  await cb('bl:hammasi');
+  assert.strictEqual(bilim.royxat('saqlangan').length, 15);
+  assert.strictEqual(bilim.royxat('kutilmoqda').length, 2);
+});
+
 test('📋 Saqlanganlar 20 tadan ko\'p bo\'lsa sahifalanadi — eski bilimni ham 🗑 bilan o\'chirish mumkin', async () => {
   yangiPapka();
   const ids = [];
@@ -306,7 +322,8 @@ test('📋 Saqlanganlar 20 tadan ko\'p bo\'lsa sahifalanadi — eski bilimni ham
     ids.push(x.id);
   }
   const cb = (data) => bilim.handleCallback({ id: 'q', data, from: { id: Number(EGA) }, message: { message_id: 9, chat: { id: Number(EGA) } } });
-  await cb('bl:hammasi');
+  await cb('bl:hammasi'); // 15 ta
+  await cb('bl:hammasi'); // qolgan 9 ta
   yuborilgan.length = 0;
   await cb('bl:royxat');
   let y = JSON.stringify(yuborilgan[yuborilgan.length - 1]);

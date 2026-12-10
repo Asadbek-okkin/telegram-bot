@@ -105,7 +105,7 @@ function yigish(message) {
 
 // Maxfiy: parol, kalit/token, telefon, karta raqami, maosh. «kalit» va «oylik» yolg'iz ushlanmaydi
 // (eshik kaliti, oylik hisobot - oddiy ish gaplari), faqat «api/maxfiy kalit», «oylik maosh» kabi.
-const MAXFIY = /parol|password|\btoken|api[\s_-]?(key|kalit)|maxfiy\s*kalit|kalit\s*so['‘’ʻ]?z|\d{8,10}:[\w-]{30,}|\+?998\d{9}|\b\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|\b(?:\d{4}[\s-]?){3}\d{4}\b|karta|plastik|maosh|ish\s*haqi/i;
+const MAXFIY = /parol|password|\btoken|api[\s_-]?(key|kalit)|maxfiy\s*kalit|kalit\s*so['‘’ʻ]?z|\d{8,10}:[\w-]{30,}|\+?998\d{9}|\b\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b|\b(?:\d{4}[\s-]?){3}\d{4}\b|bank\s*karta|karta\s*raqam|maosh|ish\s*haqi/i;
 const ESLAB_CHEGARA = 5; // bir odam 10 daqiqada
 const eslabIzi = new Map(); // userId -> [vaqt]
 
@@ -252,7 +252,7 @@ async function handleCallback(cq) {
     return true;
   }
   if (amal === 'hammasi') {
-    const k = royxat('kutilmoqda');
+    const k = royxat('kutilmoqda').slice(-15); // faqat ekranda ko'ringanlari (hisobot() bilan bir xil)
     k.forEach((x) => holatQoy(x.id, 'saqlangan'));
     await javob(`✅ ${k.length} ta bilim saqlandi — botlar o'rganadi`);
     await yangila();
@@ -469,4 +469,4 @@ function _sinov(papka) {
 
 bufer = oqi('bilim-bufer.json', {});
 
-module.exports = { TUGMA, qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, sozlama, hisobot, handleText, handleCallback, handleHttp, vaqtTekshir, start, navbat, navbatTekshir, _ish: () => ish, _sinov };
+module.exports = { TUGMA, MAXFIY, qosh, holatQoy, royxat, kontekst, yigish, ajrat, eslabQol, sozlama, hisobot, handleText, handleCallback, handleHttp, vaqtTekshir, start, navbat, navbatTekshir, _ish: () => ish, _sinov };

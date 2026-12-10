@@ -38,12 +38,16 @@ function vaqtMatn(ms) {
 function muddatAjrat(matn, now = Date.now()) {
   let s = String(matn);
   let muddat = null;
-  const nisbiy = s.match(/(?:^|\s)(\d{1,3})\s*(soat|daqiqa|minut)\w*(?:\s+(?:keyin|so['‘’ʻ]ng))?(?=\s|$)/i);
+  // «2 soatda», «30 daqiqadan keyin», «1 soat keyin» — lekin «3 soatlik ish» muddat emas
+  const nisbiy = s.match(/(?:^|\s)(\d{1,3})\s*(soat|daqiqa|minut)(?:da|dan\s+keyin|dan\s+so['‘’ʻ]ng|\s+keyin|\s+so['‘’ʻ]ng)(?=\s|$)/i);
   if (nisbiy) {
     muddat = now + Number(nisbiy[1]) * (/^soat/i.test(nisbiy[2]) ? SOAT : 60e3);
     s = s.replace(nisbiy[0], ' ');
   } else {
-    const soat = s.match(/(?:^|\s)(?:(ertaga|bugun)\s+)?(?:soat\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?=\s|$)/i);
+    // «15:00» har doim; nuqtali «9.30» faqat «ertaga/bugun/soat» bilan (aks holda «1.20 lik stol» o'lchami muddat bo'lib qolardi)
+    const soat = s.match(/(?:^|\s)(?:(ertaga|bugun)\s+)?(?:soat\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i)
+      || s.match(/(?:^|\s)(?:(ertaga|bugun)\s+(?:soat\s+)?|(soat)\s+)([01]?\d|2[0-3])\.([0-5]\d)(?=\s|$)/i)
+        ?.filter((_, i) => i !== 2);
     if (soat) {
       const kun = /ertaga/i.test(soat[1] || '') ? 1 : 0;
       muddat = kunSoat(now, kun, Number(soat[2]), Number(soat[3]));
