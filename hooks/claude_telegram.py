@@ -1390,7 +1390,61 @@ def yangi_sessiya(matn, nom=""):
     m = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", chiqish)
     if p.returncode != 0 or not m:
         return {"ok": False, "xato": chiqish.strip()[-300:] or f"kod {p.returncode}"}
+    import threading
+    threading.Thread(target=vscodega_otkaz, args=(m.group(1),), daemon=True).start()
     return {"ok": True, "id": m.group(1)}
+
+
+def fon_yozuvi(job_id):
+    """sessions/*.json dan shu fon ishining (jobId) yozuvi yoki None."""
+    papka = os.path.join(CLAUDE_PAPKA, "sessions")
+    try:
+        fayllar = [x for x in os.listdir(papka) if x.endswith(".json")]
+    except Exception:
+        return None
+    for x in fayllar:
+        try:
+            with open(os.path.join(papka, x), encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if d.get("jobId") == job_id and d.get("sessionId"):
+            return d
+    return None
+
+
+def vscodega_otkaz(job_id, muddat_s=3 * 3600):
+    """Fon sessiyasi birinchi javobini bergach (Stop hook .kut faylini yozadi) - fon jarayoni to'xtatiladi va
+    o'sha sessiya VS Code'da ochiladi: ish darhol boshlanadi, keyin kompyuterda ham ko'rinadi."""
+    import subprocess
+    oxir = time.time() + muddat_s
+    sid = None
+    while time.time() < oxir:
+        d = fon_yozuvi(job_id)
+        if d:
+            sid = d["sessionId"]
+        if sid and os.path.exists(holat_fayl(sid, "kut")):
+            break
+        if sid and not d:
+            break  # fon jarayoni o'zi tugadi
+        time.sleep(5)
+    else:
+        return
+    if not sid:
+        return
+    exe = claude_exe()
+    try:
+        subprocess.run([exe, "stop", job_id], capture_output=True, timeout=30, creationflags=NO_WINDOW)
+    except Exception:
+        pass
+    for _ in range(20):  # jarayon to'liq yopilsin - ikki joy bitta suhbatga yozmasin
+        if not sessiya_malumoti(sid):
+            break
+        time.sleep(1)
+    try:
+        vscode_och(sid)
+    except Exception:
+        pass
 
 
 BC_EXE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "boshqa-connect", "Boshqa Connect.exe")
