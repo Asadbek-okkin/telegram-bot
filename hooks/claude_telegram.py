@@ -376,7 +376,8 @@ def jonli_sessiyalar():
                 d = json.load(f)
         except Exception:
             continue
-        if d.get("kind") not in (None, "interactive") or not d.get("sessionId"):
+        # bg = botdagi «➕ Yangi sessiya» (claude --bg) ochgan fon sessiyasi - u ham botda ko'rinsin
+        if d.get("kind") not in (None, "interactive", "bg") or not d.get("sessionId"):
             continue
         if not jarayon_tirikmi(d.get("pid", 0), d.get("procStart")):
             continue
@@ -587,8 +588,8 @@ def rejim_holat(inp):
             chiqar({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": telegram_matni(xabarlar)}})
 
 
-def sessiya_egasi(sid):
-    """sessions/<pid>.json dan shu sid'ning tirik Claude jarayoni: (pid, procStart) yoki None."""
+def sessiya_malumoti(sid):
+    """sessions/<pid>.json dan shu sid'ning tirik Claude jarayoni yozuvi (dict) yoki None."""
     papka = os.path.join(CLAUDE_PAPKA, "sessions")
     try:
         fayllar = [x for x in os.listdir(papka) if x.endswith(".json")]
@@ -601,8 +602,20 @@ def sessiya_egasi(sid):
         except Exception:
             continue
         if d.get("sessionId") == sid and jarayon_tirikmi(d.get("pid", 0), d.get("procStart")):
-            return d.get("pid"), d.get("procStart")
+            return d
     return None
+
+
+def sessiya_egasi(sid):
+    """Shu sid'ning tirik Claude jarayoni: (pid, procStart) yoki None."""
+    d = sessiya_malumoti(sid)
+    return (d.get("pid"), d.get("procStart")) if d else None
+
+
+def fon_sessiyami(sid):
+    """Botdagi «➕ Yangi sessiya» ochgan (claude --bg) sessiya - uni faqat Telegram'dan kuzatasiz."""
+    d = sessiya_malumoti(sid)
+    return bool(d) and d.get("kind") == "bg"
 
 
 def rejim_kutish(inp):
@@ -616,7 +629,7 @@ def rejim_kutish(inp):
 
     def egasi_tirik():
         return egasi is None or jarayon_tirikmi(egasi[0], egasi[1])
-    uzoq = uzoqdami(BILDIR_MIN) or telegramdanmi(sid)
+    uzoq = uzoqdami(BILDIR_MIN) or telegramdanmi(sid) or fon_sessiyami(sid)
     xabarlar = holat_yubor(inp, "tayyor", ol=True, bildir=uzoq, xabar=oxirgi_xabar(inp), timeout=10)
     belgi = uuid.uuid4().hex
     f = holat_fayl(sid, "kut")
