@@ -1326,6 +1326,8 @@ def vs_tsikl():
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
             elif amal in ("ovozli", "xabar"):  # 🎙 ovozli xabar / 💬 shaxsiy xabar - akkaunt nomidan
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur=amal)
+            elif amal == "yangi_sessiya":  # ➕ botdan topshiriq: fon rejimida yangi Claude sessiyasi
+                r = yangi_sessiya(str(b.get("matn", "")), str(b.get("nom", "")))
             elif amal == "bc":  # 🏭 Boshqa Connect - yopish / ochish (foydalanuvchi sessiyasida)
                 r = boshqa_connect(str(b.get("qil", "")))
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
@@ -1350,6 +1352,32 @@ def vs_tsikl():
             post("/vs-natija", {"id": b.get("id"), **r}, timeout=15)
         except Exception:
             pass
+
+
+YANGI_SESSIYA_PAPKA = os.environ.get("CLAUDE_YANGI_SESSIYA_PAPKA", r"D:\gemini\yangi bot")
+
+
+def yangi_sessiya(matn, nom=""):
+    """«➕ Yangi sessiya»: claude --bg bilan fon sessiyasi; hook'lar uni botga ulaydi (natija Telegram'ga keladi)."""
+    import subprocess
+    matn = (matn or "").strip()
+    if not matn:
+        return {"ok": False, "xato": "topshiriq bo'sh"}
+    exe = claude_exe()
+    if not exe:
+        return {"ok": False, "xato": "kompyuterda claude.exe topilmadi"}
+    nom = (nom or matn).strip()[:40] or "Telegram"
+    try:
+        p = subprocess.run([exe, "--bg", "--permission-mode", "auto", "-n", nom, matn],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           cwd=YANGI_SESSIYA_PAPKA, timeout=60, creationflags=NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "xato": "claude 60 soniyada javob bermadi"}
+    chiqish = (p.stdout or "") + (p.stderr or "")
+    m = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", chiqish)
+    if p.returncode != 0 or not m:
+        return {"ok": False, "xato": chiqish.strip()[-300:] or f"kod {p.returncode}"}
+    return {"ok": True, "id": m.group(1)}
 
 
 BC_EXE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "boshqa-connect", "Boshqa Connect.exe")

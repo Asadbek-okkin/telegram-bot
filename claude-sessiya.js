@@ -50,6 +50,7 @@ const NOMLAR_FAYL = FAYL.replace(/\.json$/, '-nomlar.json');
 let nomlar = {};
 try { nomlar = JSON.parse(fs.readFileSync(NOMLAR_FAYL, 'utf8')) || {}; } catch {}
 let nomKutSid = null; // «✏️ Nom berish» bosilgan - keyingi matn shu sessiya nomi
+let yangiKut = false; // «➕ Yangi sessiya» bosilgan - keyingi matn yangi sessiya topshirig'i
 
 function nomi(s) {
   return nomlar[s.sid] || s.mavzu || 'Yangi sessiya';
@@ -122,6 +123,7 @@ function qisqart(t, n) {
 
 function tugmalar(list) {
   const q = list.slice(0, 10).map((s, i) => [{ text: `${belgi(s)} ${i + 1}. ${rang(s)} ${qisqart(nomi(s), 32)}`, callback_data: `cs:och:${s.sid.slice(0, 12)}` }]);
+  q.push([{ text: '➕ Yangi sessiya', callback_data: 'cs:yangi' }]); // topshiriq yozasiz -> kompyuterda yangi Claude sessiyasi ochiladi
   q.push([{ text: '🧩 Yopilgan sessiyani ochish', callback_data: 'cs:vs' }]); // avval faqat «Kompyuter» panelida edi
   q.push([{ text: '📊 Limit', callback_data: 'cs:limit' }, { text: '🔄 Yangilash', callback_data: 'cs:yangila' }]);
   return { inline_keyboard: q };
@@ -602,8 +604,17 @@ async function handleCallback(cq) {
     if (!s) { await tg.answerCallbackQuery(cq.id, { text: 'Bu sessiya yopilgan' }); return true; }
     yozishSid = s.sid;
     nomKutSid = null;
+    yangiKut = false;
     await tg.answerCallbackQuery(cq.id, { text: `✍️ Yozing — ${nomi(s)} ga boradi` });
     await tg.sendMessage(CHAT_ID, `✍️ ${sNom(s)} sessiyasiga javobingizni yozing yoki 🎤 ovozli yuboring:`);
+    return true;
+  }
+  if (data === 'cs:yangi') { // ➕ kompyuterda yangi Claude sessiyasi (fon rejimida) ochiladi
+    await tg.answerCallbackQuery(cq.id);
+    yangiKut = true;
+    yozishSid = null;
+    nomKutSid = null;
+    await tg.sendMessage(CHAT_ID, "➕ Yangi sessiya — topshiriqni yozing yoki 🎤 ovozli ayting. Kompyuterda yangi Claude sessiyasi ochilib, shu ishni boshlaydi:");
     return true;
   }
   if (data.startsWith('cs:nom:')) { // ✏️ sessiyaga o'zingiz nom berasiz - hamma xabarda shu nom ko'rinadi
@@ -612,6 +623,7 @@ async function handleCallback(cq) {
     if (!s) return true;
     nomKutSid = s.sid;
     yozishSid = null;
+    yangiKut = false;
     await tg.sendMessage(CHAT_ID, `✏️ ${sNom(s)} — yangi nomini yozing (masalan: «Klaviatura», «SSH tunnel», «Bot ishlari»):`);
     return true;
   }
@@ -716,6 +728,7 @@ async function handleCallback(cq) {
       return true;
     }
     yozishSid = s.sid;
+    yangiKut = false;
     s.bildirishId = msgId; // kartaga reply qilinsa ham shu sessiyaga
     saqla();
     await tg.editMessageText(CHAT_ID, msgId, karta(s), { reply_markup: kartaTugmalari(s) });
@@ -748,6 +761,17 @@ async function handleMessage(message) {
     try { fs.writeFileSync(NOMLAR_FAYL, JSON.stringify(nomlar)); } catch (e) { console.error('sessiya nomlari:', e.message); }
     const s = sessiyalar[sid] || { sid };
     await tg.sendMessage(CHAT_ID, `✅ Sessiya nomi: ${sNom(s)}`);
+    return true;
+  }
+  if (yangiKut) { // ➕ Yangi sessiya
+    yangiKut = false;
+    if (text.startsWith('/') || /^\p{Extended_Pictographic}/u.test(text)) return false; // boshqa tugma bosildi
+    await tg.sendMessage(CHAT_ID, '⏳ Kompyuterda yangi sessiya ochilmoqda...');
+    const r = await kuzatuvchigaBuyruq({ amal: 'yangi_sessiya', matn: text, nom: qisqart(text.replace(/\s+/g, ' '), 40) }, 90000);
+    await tg.sendMessage(CHAT_ID, r && r.ok
+      ? "✅ Yangi sessiya ochildi va ishni boshladi. Natija shu yerga «🤖 Claude javobi» bo'lib keladi; sessiyalar ro'yxatida ham ko'rinadi."
+      : `⚠️ Yangi sessiya ochilmadi: ${String((r && r.xato) || 'xato').slice(0, 300)}`);
+    if (r && r.ok) statistika.qayd('claude_yangi');
     return true;
   }
   const replyId = message.reply_to_message && message.reply_to_message.message_id;
@@ -907,5 +931,5 @@ async function faylSaqla(fileId, nomi) {
   return `[[fayl:${id}:${toza}]]`;
 }
 
-module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir, modelNomi, rang,
+module.exports = { rasmSaqla, faylSaqla, qismlarga, mdTozala, KEYBOARD_ROWS, handleHttp, handleText, handleCallback, handleMessage, handleFallback, handlePhoto, kuzatuvchigaBuyruq, holatXulosa, jarayonMatni, yetkazishTekshir, modelNomi, rang, tugmalar,
   _sinov: { navbatgaQoy, sessiya: (sid) => sessiyalar[sid] } };

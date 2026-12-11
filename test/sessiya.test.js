@@ -127,6 +127,31 @@ test('↩️ har «Claude javobi» ostida «shu sessiyaga javob» tugmasi — bo
   assert.deepStrictEqual(cs._sinov.sessiya(b).navbat || [], []);
 });
 
+test('➕ «Yangi sessiya» tugmasi: yozilgan topshiriq kompyuterga yangi Claude sessiyasini ochish buyrug\'i bo\'lib boradi', async () => {
+  const sid = '88888888-8888-8888-8888-888888888888';
+  await sorov('/holat', { sid, holat: 'tayyor', mavzu: 'Bor sessiya' });
+  // sessiyalar ro'yxatida tugma bor
+  await cs.handleCallback({ id: 'c', data: 'cs:yangila', message: { message_id: 1 } });
+  const k = vsKut();
+  await new Promise((r) => setImmediate(r));
+  await cs.handleCallback({ id: 'c', data: 'cs:yangi', message: { message_id: 11 } });
+  assert.match(yuborilgan[yuborilgan.length - 1][0], /topshiriq/i);
+  const ish = cs.handleMessage({ message_id: 12, text: 'Kamera skriptini tekshir' });
+  const b = await yokVaqt(k, 500);
+  assert.ok(b, 'kompyuterga buyruq bormadi');
+  assert.strictEqual(b.amal, 'yangi_sessiya');
+  assert.strictEqual(b.matn, 'Kamera skriptini tekshir');
+  natija(b.id);
+  assert.strictEqual(await ish, true);
+  assert.match(yuborilgan[yuborilgan.length - 1][0], /✅ Yangi sessiya ochildi/);
+  // keyingi oddiy matn endi yangi sessiya ochmaydi
+  assert.strictEqual(await cs.handleMessage({ message_id: 13, text: 'oddiy gap' }), false);
+});
+
+test('➕ ro\'yxat tugmalarida «Yangi sessiya» bor', () => {
+  assert.match(JSON.stringify(cs.tugmalar([])), /cs:yangi"/);
+});
+
 test('bo\'sh sessiya xabarni olib uyg\'onmasa - xabar yo\'qolmaydi, navbatga qaytadi va ogohlantiriladi', async () => {
   const sid = '11111111-1111-1111-1111-111111111111';
   await sorov('/holat', { sid, holat: 'tayyor', mavzu: 'SSH tunnel' });
