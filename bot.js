@@ -16,6 +16,7 @@ const bazisShifr = require('./bazis-shifr');
 const statistika = require('./statistika');
 const botlar = require('./botlar');
 const agentlar = require('./agentlar');
+const serverlar = require('./serverlar');
 
 const CHAT_ID = '313364362';
 const OFFSET_FILE = path.join(os.homedir(), '.claude', 'pm-telegram-offset.txt');
@@ -86,7 +87,7 @@ function mainKeyboard() {
     keyboard: [
       [...kompyuter.KEYBOARD_ROWS[0], '🛡 Botlar'],
       [...claudeSessiya.KEYBOARD_ROWS[0], require('./guruh-topshiriq').TUGMA],
-      ['📊 Statistika', '🔄 Botni yangilash'],
+      ['📊 Statistika', serverlar.TUGMA, '🔄 Botni yangilash'],
       ['🏛 Majlis', require('./bilim').TUGMA],
       [BOSHQA_TUGMA, require('./yordam').TUGMA],
     ],
@@ -106,6 +107,7 @@ function buyruqlarniOrnat() {
     { command: 'limit', description: '📊 Claude limiti' },
     { command: 'miya', description: '🧠 AI yordamchi holati' },
     { command: 'jamoa', description: '🤝 Botlar jamoasi' },
+    { command: 'serverlar', description: '🖥 Serverlar: joy, xotira, loyihalar' },
   ] }).catch(() => {});
   // 🎨 profil matnlari (bot sahifasida va «Start» oldidan ko'rinadi)
   tg.apiCall('setMyShortDescription', { short_description: "🤖 Asadbek akaning AI yordamchisi — kompyuter, botlar, guruhlar va topshiriqlar bir joyda." }).catch(() => {});
@@ -282,6 +284,7 @@ async function handleText(text) {
   if (await require('./yordam').handleText(CHAT_ID, text)) return; // ❓ Yordam, /yordam
   if (await require('./topshiriq').handleText(CHAT_ID, text)) return; // ⏰ /topshiriqlar
   if (await botlar.handleText(CHAT_ID, text)) return; // 🛡 Botlar
+  if (await serverlar.handleText(CHAT_ID, text)) return; // 🖥 Serverlar (Oracle)
   if (await require('./claude-limit').handleText(CHAT_ID, text)) return; // 📊 /limit - Claude limiti
   if (await agentlar.handleText(CHAT_ID, text)) return; // 🏛 Majlis, /bot_qosh, /jamoa
   if (await require('./miya').handleText(CHAT_ID, text)) return; // 🧠 /miya, /miya_ulash, /miya_gemini
@@ -379,6 +382,7 @@ async function pollLoop() {
   moderator.startAutopostLoop();
   kompyuter.startKuzatuv(CHAT_ID);
   botlar.start(CHAT_ID, claudeSessiya.kuzatuvchigaBuyruq);
+  serverlar.start(); // 🖥 har soat serverlar tarixi (tahlil uchun)
   yangiVersiyaKuzat();
   buyruqlarniOrnat();
   require('./claude-limit').start(CHAT_ID, botlar.guruhniOl);
@@ -407,6 +411,7 @@ async function pollLoop() {
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await claudeSessiya.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await statistika.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await botlar.handleCallback(cq))) continue;
+            if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await serverlar.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await agentlar.handleCallback(cq))) continue;
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./klaviatura').handleCallback(cq))) continue; // ⌨️ noma'lum odamga ruxsat
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && cq.data === 'yangila:hozir') {
