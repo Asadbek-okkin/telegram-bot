@@ -206,7 +206,7 @@ async function yuborPost(chatId, messageId, mavzu, photo) {
   if (workingMessageId) {
     await tg.editMessageText(chatId, workingMessageId, 'Post tayyorlanmoqda...');
   } else {
-    const sent = await tg.sendMessage(chatId, 'Post tayyorlanmoqda...');
+    const sent = await tg.sendMessage(chatId, 'Post tayyorlanmoqda...', { tugmasiz: true });
     if (!sent || !sent.ok) return;
     workingMessageId = sent.result.message_id;
   }

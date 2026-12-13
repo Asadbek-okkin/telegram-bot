@@ -69,7 +69,7 @@ async function yangiSavol(body) {
     tanlangan: new Set(), javob: null, kutuvchilar: new Set(), vaqt: Date.now(), msgId: null,
   };
   savollar.set(id, s);
-  const r = await tg.sendMessage(CHAT_ID, matn, tugmalar.length ? { reply_markup: klaviatura(s) } : {});
+  const r = await tg.sendMessage(CHAT_ID, matn, tugmalar.length ? { reply_markup: klaviatura(s) } : { tugmasiz: true });
   if (r && r.ok) s.msgId = r.result.message_id;
   return { ok: !!s.msgId };
 }

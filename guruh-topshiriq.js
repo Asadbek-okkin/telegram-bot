@@ -565,7 +565,7 @@ async function handleGroupMessage(message) {
     await tg.sendMessage(CHAT_ID, `${sarlavha(k)}\n\n⚠️ ${MEDIA_NOMI[k.media.tur]} ${Math.round(k.media.hajm / 1048576)} MB — bot faqat 20 MB gacha yuklab oladi.`);
     return true;
   }
-  const ack = await tg.sendMessage(CHAT_ID, `${sarlavha(k)}\n\n⏳ «Guruh» sessiyasi ishlayapti…`);
+  const ack = await tg.sendMessage(CHAT_ID, `${sarlavha(k)}\n\n⏳ «Guruh» sessiyasi ishlayapti…`, { tugmasiz: true });
   const ackId = ack && ack.ok ? ack.result.message_id : null;
   tg.reaksiya(gid, mid, '✍');
   const boshlandi = Date.now();

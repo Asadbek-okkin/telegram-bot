@@ -39,7 +39,13 @@ function standartTugmaniOrnat(chatId, fn) {
   standartChat = String(chatId);
   standartTugma = fn;
 }
+// DIQQAT: pastki tugmali xabarni keyin editMessageText bilan o'zgartirib bo'lmaydi (Telegram rad etadi).
+// Keyin tahrirlanadigan xabarlar (⏳ jarayon, «tekshirilmoqda…») { tugmasiz: true } bilan yuborilsin.
 function tugmaQosh(chatId, extra) {
+  if (extra && extra.tugmasiz) {
+    const { tugmasiz, ...qolgan } = extra;
+    return qolgan;
+  }
   if (!standartTugma || String(chatId) !== standartChat || (extra && extra.reply_markup)) return extra;
   return { ...(extra || {}), reply_markup: standartTugma() };
 }

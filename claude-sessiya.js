@@ -745,7 +745,7 @@ async function yubor(s, text, message) {
     : s.holat === 'kutyapti'
       ? "Claude hozir boshqa savolingizga javob kutyapti — avval o'sha savolga javob bering; xabar keyin yetkaziladi."
       : 'Claude bo\'sh turgan edi — hozir uyg\'otiladi.';
-  const r = await tg.sendMessage(CHAT_ID, `📨 Yuborildi → ${sNom(s)}\n${qachonOladi}`, { reply_to_message_id: message.message_id });
+  const r = await tg.sendMessage(CHAT_ID, `📨 Yuborildi → ${sNom(s)}\n${qachonOladi}`, { reply_to_message_id: message.message_id, tugmasiz: true });
   navbatgaQoy(s, text, r && r.ok ? r.result.message_id : null, message.message_id);
 }
 

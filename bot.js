@@ -192,7 +192,7 @@ function yangiVersiyaKuzat() {
 async function handleSelfUpdate() {
   const eski = versiya();
   // Bitta xabar o'zi yangilanib boradi (avval 3-4 ta alohida xabar kelardi): tekshirilmoqda → yuklandi → (qayta ishga tushgach) ✅
-  const bosh = await tg.sendMessage(CHAT_ID, `🔄 Yangilanish tekshirilmoqda…\n📦 Hozirgi versiya: ${eski.raqam}`);
+  const bosh = await tg.sendMessage(CHAT_ID, `🔄 Yangilanish tekshirilmoqda…\n📦 Hozirgi versiya: ${eski.raqam}`, { tugmasiz: true });
   const holatId = bosh && bosh.ok ? bosh.result.message_id : null;
   const yoz = (t) => (holatId ? tg.editMessageText(CHAT_ID, holatId, t) : tg.sendMessage(CHAT_ID, t));
   try {
