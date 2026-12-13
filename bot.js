@@ -378,6 +378,7 @@ async function pollLoop() {
     return;
   }
   console.log('Telegram bot: tinglash boshlandi (darrov javob beradi).');
+  tg.standartTugmaniOrnat(CHAT_ID, mainKeyboard); // ⌨️ har oddiy xabar bilan tugmalar - kompyuter Telegram'ida yo'qolmasin
   await tg.sendMessage(CHAT_ID, ishgaTushishXabari(), { reply_markup: mainKeyboard() });
   moderator.startAutopostLoop();
   kompyuter.startKuzatuv(CHAT_ID);

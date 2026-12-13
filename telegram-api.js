@@ -30,8 +30,22 @@ function apiCall(method, params) {
   });
 }
 
+// ⌨️ Kompyuterdagi Telegram pastki tugmalarni faqat ular kelgan xabardan topadi: undan keyin ko'p xabar kelsa
+// (Claude javoblari, eslatmalar) tugmalar yo'qolib qoladi. Shuning uchun egasiga ketadigan, o'z tugmasi
+// bo'lmagan har bir oddiy xabarga asosiy tugmalar qo'shib yuboriladi (telefonda farqi sezilmaydi).
+let standartChat = null;
+let standartTugma = null;
+function standartTugmaniOrnat(chatId, fn) {
+  standartChat = String(chatId);
+  standartTugma = fn;
+}
+function tugmaQosh(chatId, extra) {
+  if (!standartTugma || String(chatId) !== standartChat || (extra && extra.reply_markup)) return extra;
+  return { ...(extra || {}), reply_markup: standartTugma() };
+}
+
 function sendMessage(chatId, text, extra) {
-  return apiCall('sendMessage', { chat_id: chatId, text, ...extra }).catch((e) => console.error('Telegram sendMessage error:', e.message));
+  return apiCall('sendMessage', { chat_id: chatId, text, ...tugmaQosh(chatId, extra) }).catch((e) => console.error('Telegram sendMessage error:', e.message));
 }
 
 function sendPhoto(chatId, photo, extra) {
@@ -102,4 +116,4 @@ function reaksiya(chatId, messageId, emoji, { api = apiCall, kechikish = REAKSIY
     .catch(() => {});
 }
 
-module.exports = { TOKEN, apiCall, faylYukla, reaksiya, sendMessage, sendPhoto, editMessageText, answerCallbackQuery, getUpdates };
+module.exports = { TOKEN, apiCall, faylYukla, reaksiya, standartTugmaniOrnat, tugmaQosh, sendMessage, sendPhoto, editMessageText, answerCallbackQuery, getUpdates };
