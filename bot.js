@@ -92,7 +92,8 @@ function mainKeyboard() {
       [BOSHQA_TUGMA, require('./yordam').TUGMA],
     ],
     resize_keyboard: true,
-    is_persistent: true, // kompyuterdagi Telegram'da ham tugmalar yig'ilib yo'qolib qolmasin
+    // is_persistent YO'Q: u bo'lsa kompyuterdagi Telegram ⊞ (tugmalarni ochish/yopish) belgisini ko'rsatmaydi.
+    // Tugmalar yo'qolmasligini telegram-api.tugmaQosh ta'minlaydi (har oddiy xabar tugmalar bilan ketadi).
   };
 }
 
@@ -121,7 +122,6 @@ function boshqaKeyboard() {
       [ORQAGA_TUGMA],
     ],
     resize_keyboard: true,
-    is_persistent: true,
   };
 }
 
