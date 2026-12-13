@@ -31,6 +31,16 @@ test('matn: loyihalar, disk, xotira va to\'xtagan xizmat ko\'rinadi', () => {
   assert.match(m, /🔴 Server-2.*javob bermadi/s);   // yetib bo'lmagan server
 });
 
+test('qarshi zaxira: bor bo\'lsa sanasi, eskirgan bo\'lsa ogohlantirish', () => {
+  const hozir = Math.floor(Date.now() / 1000);
+  const yangi = s.matnYasa([{ server: s.SERVERLAR[0], holat: { ...holat1, qarshi_zaxira: { soni: 4, oxirgi: hozir - 3600 } } }], []);
+  assert.match(yangi, /🗄 Server-2 zaxirasi shu yerda: 4 ta/);
+  const eski = s.matnYasa([{ server: s.SERVERLAR[0], holat: { ...holat1, qarshi_zaxira: { soni: 1, oxirgi: hozir - 3 * 86400 } } }], []);
+  assert.match(eski, /⚠️.*3 kun/);
+  const yoq = s.matnYasa([{ server: s.SERVERLAR[0], holat: { ...holat1, qarshi_zaxira: { soni: 0, oxirgi: null } } }], []);
+  assert.match(yoq, /hali kelmagan/);
+});
+
 test('tahlil: disk o\'sishi kunlik hisoblanadi va to\'lish muddati chiqadi', () => {
   const kun = 86400;
   const tarix = [
@@ -45,6 +55,44 @@ test('tahlil: disk o\'sishi kunlik hisoblanadi va to\'lish muddati chiqadi', () 
 
 test('tahlil: tarix kam bo\'lsa hisoblamaydi', () => {
   assert.strictEqual(s.tahlil([{ t: 1, nom: 'server-1', disk: 5 }], 'server-1'), null);
+});
+
+// 🛠 Boshqarish: callback oqimi (tg va server so'rovlari soxta)
+function soxtaTg() {
+  const tahrir = [];
+  const tgMod = require.cache[p].exports;
+  tgMod.answerCallbackQuery = async () => ({ ok: true });
+  tgMod.editMessageText = async (c, m, t, e) => { tahrir.push({ t, e }); return { ok: true }; };
+  return tahrir;
+}
+const cq = (data) => ({ id: 'q', data, message: { chat: { id: 1 }, message_id: 5 } });
+const tugmaMatnlari = (e) => e.reply_markup.inline_keyboard.flat().map((b) => `${b.text}|${b.callback_data}`);
+
+test('🛠 Boshqarish: faqat ruxsat etilgan loyihalar tugma bo\'ladi', async () => {
+  const tahrir = soxtaTg();
+  s._yuklash = async () => [{ server: s.SERVERLAR[0], holat: { ...holat1, boshqariladi: ['avtobot'] } }, { server: s.SERVERLAR[1], xato: 'x' }];
+  assert.strictEqual(await s.handleCallback(cq('srv:b')), true);
+  const t = tugmaMatnlari(tahrir[0].e);
+  assert.ok(t.some((x) => x.endsWith('|srv:p:0:avtobot')), t);
+  assert.ok(!t.some((x) => x.includes('uygoq') || x.includes('claude-akkaunt')), t);
+});
+
+test('📜 Oxirgi xatolar va 🔄 qayta yoqish (tasdiq bilan)', async () => {
+  const tahrir = soxtaTg();
+  const chaqiruv = [];
+  s._amal = async (server, yol, unit, usul) => { chaqiruv.push([server.nom, yol, unit, usul]); return yol === '/log' ? { xato_bor: true, qatorlar: ['Traceback ...', 'KeyError'] } : { ok: true }; };
+  await s.handleCallback(cq('srv:p:0:avtobot'));
+  assert.ok(tugmaMatnlari(tahrir[0].e).includes('📜 Oxirgi xatolar|srv:l:0:avtobot'));
+  await s.handleCallback(cq('srv:l:0:avtobot'));
+  assert.match(tahrir[1].t, /KeyError/);
+  await s.handleCallback(cq('srv:r:0:avtobot'));          // avval tasdiq so'raladi, hali qayta yoqilmaydi
+  assert.ok(!chaqiruv.some((c) => c[1] === '/qayta'));
+  assert.ok(tugmaMatnlari(tahrir[2].e).includes('✅ Ha, qayta yoq|srv:R:0:avtobot'));
+  await s.handleCallback(cq('srv:R:0:avtobot'));
+  assert.deepStrictEqual(chaqiruv.at(-1), ['server-1', '/qayta', 'avtobot', 'POST']);
+  assert.match(tahrir.at(-1).t, /qayta yoqil/);
+  assert.strictEqual(await s.handleCallback(cq('srv:R:9:avtobot')), true); // noto'g'ri server - jim
+  assert.strictEqual(chaqiruv.filter((c) => c[1] === '/qayta').length, 1);
 });
 
 test('«🖥 Serverlar» tugmasi qabul qilinadi, boshqa matn yo\'q', async () => {

@@ -8,7 +8,7 @@ const MATN = `❓ Claude Asadbek — nimalar qila olaman
 💻 Kompyuter — ofis kompyuteriga buyruq, skrinshot, yoqish/o'chirish
 🤖 Claude Code — kompyuterdagi Claude bilan ishlash (matn, rasm, ovozli xabar)
 🛡 Botlar — barcha botlar holati, qayta ishga tushirish
-🖥 Serverlar — Oracle serverlarimiz: bo'sh joy, xotira, qaysi loyihalar turgani va tahlil
+🖥 Serverlar — Oracle serverlarimiz: bo'sh joy, xotira, loyihalar, tahlil; «🛠 Boshqarish» — xatolarni ko'rish va qayta yoqish
 👥 Guruhlar — guruhda meni teg qilib topshiriq bering; tanishtiruv, e'lon, «Claude» bilan gaplashish
 📊 Statistika — guruhlar faoliyati
 🏛 Majlis — botlar jamoasi bilan kengash

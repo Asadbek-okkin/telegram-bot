@@ -93,6 +93,18 @@ function serverMatni({ server, holat, xato }, tarix) {
     `🔧 Yordamchi xizmatlar: ${yordamchi.length} ta` + (yordamchi.some((s) => s.holat !== 'active') ? ' (bittasi ishlamayapti!)' : ', hammasi ishlayapti'),
   ];
   for (const [k, v] of Object.entries(holat.loglar || {})) if (v) qator.push(`🔎 ${k}: ${v.replace(/^\S+ \S+ /, '')}`);
+  const qz = holat.qarshi_zaxira;
+  if (qz) {
+    const boshqa = SERVERLAR.find((x) => x.nom !== server.nom);
+    const nom = boshqa ? boshqa.sarlavha : 'Boshqa server';
+    if (!qz.oxirgi) qator.push(`🗄 ${nom} zaxirasi: hali kelmagan (har kuni 21:00 da keladi)`);
+    else {
+      const yosh = Math.floor(Date.now() / 1000) - qz.oxirgi;
+      qator.push(yosh > 36 * 3600
+        ? `⚠️ ${nom} zaxirasi eskirgan: oxirgisi ${Math.round(yosh / 86400)} kun oldin`
+        : `🗄 ${nom} zaxirasi shu yerda: ${qz.soni} ta, oxirgisi ${davomiylik(yosh)} oldin`);
+    }
+  }
   const t = tahlil(tarix, server.nom);
   if (t) {
     const disk = t.disk_kunlik_gb > 0.01
@@ -108,7 +120,81 @@ function matnYasa(natijalar, tarix = tarixOqi()) {
   return `🖥 Serverlarimiz holati (${vaqt})\n\n` + natijalar.map((n) => serverMatni(n, tarix)).join('\n\n');
 }
 
-const TUGMALAR = { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'srv:yangila' }]] };
+const TUGMALAR = { inline_keyboard: [[{ text: '🔄 Yangilash', callback_data: 'srv:y' }, { text: '🛠 Boshqarish', callback_data: 'srv:b' }]] };
+const ORQAGA = (data = 'srv:b') => [{ text: '⬅️ Orqaga', callback_data: data }];
+
+// Boshqarish so'rovi: /log (GET) yoki /qayta (POST), X-Kalit bilan (serverda ruxsat ro'yxati va sudoers ham tekshiradi)
+function _amal(server, yol, unit, usul = 'GET') {
+  return new Promise((resolve, reject) => {
+    const r = http.request(`${server.url.replace(/\/$/, '')}${yol}?unit=${encodeURIComponent(unit)}`, {
+      method: usul, timeout: 20000, headers: { 'X-Kalit': process.env.SERVER_HOLAT_KALIT || '' },
+    }, (res) => {
+      let b = '';
+      res.on('data', (c) => { b += c; });
+      res.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { reject(e); } });
+    });
+    r.on('timeout', () => r.destroy(new Error('timeout')));
+    r.on('error', reject);
+    r.end();
+  });
+}
+
+async function boshqaruvMenyu() {
+  const natijalar = await module.exports._yuklash();
+  const qatorlar = [];
+  natijalar.forEach((n, i) => {
+    if (!n.holat) return;
+    const ruxsat = new Set(n.holat.boshqariladi || []);
+    for (const x of n.holat.xizmatlar) {
+      if (!ruxsat.has(x.unit)) continue;
+      qatorlar.push([{ text: `${x.holat === 'active' ? '✅' : '❌'} ${n.server.sarlavha}: ${x.nom.replace(/ - .*$/, '').slice(0, 40)}`, callback_data: `srv:p:${i}:${x.unit}` }]);
+    }
+  });
+  qatorlar.push(ORQAGA('srv:y'));
+  return { matn: "🛠 Qaysi loyihani boshqaramiz?\n\nTanlang: oxirgi xatolarini ko'rish yoki qayta yoqish.", tugma: { inline_keyboard: qatorlar } };
+}
+
+async function boshqaruv(cq) {
+  const [, amal, i, unit] = cq.data.split(':');
+  const server = SERVERLAR[Number(i)];
+  const tahrir = (matn, qatorlar) => tg.editMessageText(cq.message.chat.id, cq.message.message_id, matn, { reply_markup: { inline_keyboard: qatorlar } }).catch(() => {});
+  if (!server || !/^[a-z0-9-]+$/.test(unit || '')) return true;
+  const nomi = `${unit} (${server.sarlavha})`;
+  if (amal === 'p') {
+    return tahrir(`⚙️ ${nomi}`, [
+      [{ text: '📜 Oxirgi xatolar', callback_data: `srv:l:${i}:${unit}` }, { text: '🔄 Qayta yoqish', callback_data: `srv:r:${i}:${unit}` }],
+      ORQAGA(),
+    ]);
+  }
+  if (amal === 'l') {
+    let matn;
+    try {
+      const r = await module.exports._amal(server, '/log', unit);
+      if (r.xato) matn = `⚠️ ${nomi}: ${r.xato}`;
+      else {
+        const sarlavha = r.xato_bor ? `📜 ${nomi} — oxirgi 3 kundagi xatolar:` : `✅ ${nomi} — 3 kunda xato topilmadi. Oxirgi yozuvlar:`;
+        matn = `${sarlavha}\n\n${(r.qatorlar || []).join('\n')}`.slice(0, 3900);
+      }
+    } catch (e) { matn = `⚠️ ${server.sarlavha} javob bermadi: ${e.message}`; }
+    return tahrir(matn, [[{ text: '🔄 Qayta yoqish', callback_data: `srv:r:${i}:${unit}` }], ORQAGA(`srv:p:${i}:${unit}`)]);
+  }
+  if (amal === 'r') {
+    return tahrir(`❓ ${nomi} ni qayta yoqaymi?\n\nBir necha soniya ishlamay turadi.`, [
+      [{ text: '✅ Ha, qayta yoq', callback_data: `srv:R:${i}:${unit}` }, { text: "❌ Yo'q", callback_data: `srv:p:${i}:${unit}` }],
+    ]);
+  }
+  if (amal === 'R') {
+    // O'zimizni (claude-asadbek-bot) qayta yoqsak javobni ko'rmay qolamiz - shuning uchun matn avval yoziladi
+    await tahrir(`🔄 ${nomi} qayta yoqilmoqda… 15 soniyadan keyin «🔄 Yangilash» bosing.`, [[{ text: '🔄 Yangilash', callback_data: 'srv:y' }]]);
+    try {
+      const r = await module.exports._amal(server, '/qayta', unit, 'POST');
+      if (!r.ok) await tahrir(`⚠️ ${nomi} qayta yoqilmadi: ${r.xato || 'xato'}`, [ORQAGA()]);
+    } catch (e) {
+      if (unit !== 'claude-asadbek-bot') await tahrir(`⚠️ ${server.sarlavha} javob bermadi: ${e.message}`, [ORQAGA()]);
+    }
+  }
+  return true;
+}
 
 async function handleText(chatId, text) {
   const t = String(text || '').trim();
@@ -119,10 +205,18 @@ async function handleText(chatId, text) {
 }
 
 async function handleCallback(cq) {
-  if (cq.data !== 'srv:yangila') return false;
-  await tg.answerCallbackQuery(cq.id, { text: 'Yangilanmoqda…' });
-  const n = await module.exports._yuklash();
-  await tg.editMessageText(cq.message.chat.id, cq.message.message_id, matnYasa(n), { reply_markup: TUGMALAR }).catch(() => {});
+  const data = cq.data || '';
+  if (!data.startsWith('srv:')) return false;
+  await tg.answerCallbackQuery(cq.id, { text: '⏳' }).catch(() => {});
+  if (data === 'srv:y' || data === 'srv:yangila') {
+    const n = await module.exports._yuklash();
+    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, matnYasa(n), { reply_markup: TUGMALAR }).catch(() => {});
+  } else if (data === 'srv:b') {
+    const m = await boshqaruvMenyu();
+    await tg.editMessageText(cq.message.chat.id, cq.message.message_id, m.matn, { reply_markup: m.tugma }).catch(() => {});
+  } else {
+    await boshqaruv(cq);
+  }
   return true;
 }
 
@@ -133,4 +227,4 @@ function start() {
   setInterval(yoz, 60 * 60 * 1000);
 }
 
-module.exports = { TUGMA, SERVERLAR, matnYasa, tahlil, handleText, handleCallback, start, _yuklash };
+module.exports = { TUGMA, SERVERLAR, matnYasa, tahlil, handleText, handleCallback, start, _yuklash, _amal };
