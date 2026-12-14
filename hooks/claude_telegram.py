@@ -39,6 +39,19 @@ QAYTGAN_S = 20  # kompyuterda shuncha soniya ichida harakat bo'lsa - foydalanuvc
 HOLAT_PAPKA = os.environ.get("CLAUDE_TG_HOLAT_PAPKA") or os.path.join(os.path.expanduser("~"), ".claude", "tg-sessiya")
 YURAK_S = 10  # PostToolUse: bir xil holatni serverga shundan tez-tez yubormaymiz
 KUTISH_MAX_S = int(os.environ.get("CLAUDE_TG_KUTISH_MAX_S", 23 * 3600))  # settings.json timeout'dan kam
+JURNAL_FAYL = os.path.join(HOLAT_PAPKA, "kutish.log")
+
+
+def jurnal(sid, matn):
+    """Xabar yetkazish zanjirini (kutish/uyg'otish) kuzatish uchun: nega xabar sessiyaga yetmaganini keyin ko'rish uchun."""
+    try:
+        os.makedirs(HOLAT_PAPKA, exist_ok=True)
+        if os.path.exists(JURNAL_FAYL) and os.path.getsize(JURNAL_FAYL) > 300_000:
+            os.replace(JURNAL_FAYL, JURNAL_FAYL + ".eski")
+        with open(JURNAL_FAYL, "a", encoding="utf-8") as f:
+            f.write("%s pid=%s %s %s\n" % (time.strftime("%m-%d %H:%M:%S"), os.getpid(), (sid or "")[:8], matn))
+    except Exception:
+        pass
 
 
 def idle_soniya():
@@ -585,6 +598,7 @@ def rejim_holat(inp):
                                qadamlar=qadamlar[-6:], qadam_soni=soni)
         if xabarlar:
             telegramdan_belgila(sid)
+            jurnal(sid, "ISHLAB TURGAN SESSIYAGA XABAR (PostToolUse): %d ta" % len(xabarlar))
             chiqar({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": telegram_matni(xabarlar)}})
 
 
@@ -635,6 +649,7 @@ def rejim_kutish(inp):
     f = holat_fayl(sid, "kut")
     with open(f, "w") as h:
         h.write(belgi)
+    jurnal(sid, "KUTISH BOSHLANDI egasi=%s uzoq=%s boshlang'ich_xabar=%d" % (egasi[0] if egasi else None, uzoq, len(xabarlar)))
 
     def menikimi():
         try:
@@ -671,6 +686,9 @@ def rejim_kutish(inp):
             xabarlar = post("/kut", {"sid": sid}, timeout=40).get("xabarlar") or []
         except Exception:
             time.sleep(15)
+    sabab = ("xabar keldi" if xabarlar else "vaqt tugadi" if time.time() >= oxir
+             else "boshqa kutish o'rnimni oldi (belgi mos emas)" if not menikimi() else "Claude jarayoni yo'q (egasi o'lik)")
+    jurnal(sid, "KUTISH TUGADI sabab=%s xabar=%d" % (sabab, len(xabarlar)))
     if menikimi():
         kutishni_toxtat(sid)
     if xabarlar:
@@ -678,6 +696,7 @@ def rejim_kutish(inp):
         # UTF-8 baytlar: Windows konsol kodlashi o'zbek/rus harflarini ō yoki � ga buzardi
         sys.stderr.buffer.write(telegram_matni(xabarlar).encode("utf-8"))
         sys.stderr.flush()
+        jurnal(sid, "UYG'OTISH: exit 2 (xabar Claude'ga berildi)")
         sys.exit(2)
 
 
@@ -1330,6 +1349,10 @@ def vs_tsikl():
             import threading
             threading.Thread(target=funksiya_fonda, args=(b,), daemon=True).start()
             continue
+        if amal == "yangi_sessiya":  # ➕ alohida oqimda: claude --bg sekin bo'lsa boshqa buyruqlar navbatda qolmasin
+            import threading
+            threading.Thread(target=yangi_sessiya_fonda, args=(b,), daemon=True).start()
+            continue
         try:
             if amal == "bot":
                 r = kompyuter_bot_amal(str(b.get("nom", "")), str(b.get("qil", "")))
@@ -1339,8 +1362,6 @@ def vs_tsikl():
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")))
             elif amal in ("ovozli", "xabar"):  # 🎙 ovozli xabar / 💬 shaxsiy xabar - akkaunt nomidan
                 r = qongiroq_navbatga(b.get("kimga"), str(b.get("matn", "")), tur=amal)
-            elif amal == "yangi_sessiya":  # ➕ botdan topshiriq: fon rejimida yangi Claude sessiyasi
-                r = yangi_sessiya(str(b.get("matn", "")), str(b.get("nom", "")))
             elif amal == "bc":  # 🏭 Boshqa Connect - yopish / ochish (foydalanuvchi sessiyasida)
                 r = boshqa_connect(str(b.get("qil", "")))
             elif amal == "limit":  # 📊 botdan «hozirgi limit» so'raldi
@@ -1370,6 +1391,18 @@ def vs_tsikl():
 YANGI_SESSIYA_PAPKA = os.environ.get("CLAUDE_YANGI_SESSIYA_PAPKA", r"D:\gemini\yangi bot")
 
 
+def yangi_sessiya_fonda(b):
+    """➕ Yangi sessiya buyrug'ini alohida oqimda bajarib, natijani serverga yuboradi."""
+    try:
+        r = yangi_sessiya(str(b.get("matn", "")), str(b.get("nom", "")))
+    except Exception as e:
+        r = {"ok": False, "xato": str(e)}
+    try:
+        post("/vs-natija", {"id": b.get("id"), **r}, timeout=15)
+    except Exception:
+        pass
+
+
 def yangi_sessiya(matn, nom=""):
     """«➕ Yangi sessiya»: claude --bg bilan fon sessiyasi; hook'lar uni botga ulaydi (natija Telegram'ga keladi)."""
     import subprocess
@@ -1383,9 +1416,9 @@ def yangi_sessiya(matn, nom=""):
     try:
         p = subprocess.run([exe, "--bg", "--permission-mode", "auto", "-n", nom, matn],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           cwd=YANGI_SESSIYA_PAPKA, timeout=60, creationflags=NO_WINDOW)
+                           cwd=YANGI_SESSIYA_PAPKA, timeout=150, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:
-        return {"ok": False, "xato": "claude 60 soniyada javob bermadi"}
+        return {"ok": False, "xato": "claude 150 soniyada javob bermadi (kompyuter band)"}
     chiqish = (p.stdout or "") + (p.stderr or "")
     m = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", chiqish)
     if p.returncode != 0 or not m:

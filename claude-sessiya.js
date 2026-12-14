@@ -767,10 +767,13 @@ async function handleMessage(message) {
     yangiKut = false;
     if (text.startsWith('/') || /^\p{Extended_Pictographic}/u.test(text)) return false; // boshqa tugma bosildi
     await tg.sendMessage(CHAT_ID, '⏳ Kompyuterda yangi sessiya ochilmoqda...');
-    const r = await kuzatuvchigaBuyruq({ amal: 'yangi_sessiya', matn: text, nom: qisqart(text.replace(/\s+/g, ' '), 40) }, 90000);
+    const r = await kuzatuvchigaBuyruq({ amal: 'yangi_sessiya', matn: text, nom: qisqart(text.replace(/\s+/g, ' '), 40) }, 200000);
+    const kechikdi = r && !r.ok && r.xato === 'kompyuter javob bermadi';
     await tg.sendMessage(CHAT_ID, r && r.ok
       ? "✅ Yangi sessiya ochildi va ishni boshladi. Birinchi javobi shu yerga «🤖 Claude javobi» bo'lib keladi, keyin sessiya kompyuterda VS Code'da ham ochiladi."
-      : `⚠️ Yangi sessiya ochilmadi: ${String((r && r.xato) || 'xato').slice(0, 300)}`);
+      : kechikdi
+        ? "⏳ Kompyuter band, javobi kechikdi. Sessiya baribir ochilishi mumkin: bir-ikki daqiqadan keyin «🤖 Claude Code» ro'yxatini tekshiring, qayta yubormang."
+        : `⚠️ Yangi sessiya ochilmadi: ${String((r && r.xato) || 'xato').slice(0, 300)}`);
     if (r && r.ok) statistika.qayd('claude_yangi');
     return true;
   }
