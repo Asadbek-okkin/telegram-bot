@@ -7,6 +7,17 @@ const p = require.resolve(path.join(__dirname, '..', 'telegram-api.js'));
 require.cache[p] = { id: p, filename: p, loaded: true, exports: { sendMessage: async () => ({ ok: true }) } };
 const s = require('../serverlar');
 
+test('15.12: bitta server - Hetzner, holat 127.0.0.1:8397 dan olinadi', () => {
+  assert.strictEqual(s.SERVERLAR.length, 1);
+  assert.strictEqual(s.SERVERLAR[0].url, 'http://127.0.0.1:8397/');
+  assert.match(s.SERVERLAR[0].sarlavha, /Hetzner/);
+});
+
+// Quyidagi testlar ikki serverli holatni tekshiradi (mantiq server soniga bog'liq emas)
+const S1 = { nom: 'server-1', sarlavha: 'Server-1', ip: '1.1.1.1', url: 'http://x/' };
+const S2 = { nom: 'server-2', sarlavha: 'Server-2', ip: '2.2.2.2', url: 'http://y/' };
+test('sinov serverlari', () => { s.SERVERLAR.splice(0, s.SERVERLAR.length, S1, S2); });
+
 const holat1 = {
   nom: 'server-1', uptime_s: 90000, yuklama: [0.4, 0.7, 0.8], cpu: 2,
   xotira_mb: { jami: 952, bosh: 478 }, swap_mb: { jami: 2047, bosh: 1828 }, disk_gb: { jami: 47.3, band: 6.8 },

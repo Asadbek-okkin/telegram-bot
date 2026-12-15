@@ -1,5 +1,5 @@
-/* 🖥 Serverlar: Oracle serverlarimiz holati va tahlili (2026-12-13).
-Har server ichki tarmoqda server-holat xizmatini ishlatadi (http://10.0.0.x:8397, oracle-ovchi/server_holat.py):
+/* 🖥 Serverlar: serverimiz holati va tahlili (2026-12-13; 15.12 dan Hetzner).
+Har server server-holat xizmatini ishlatadi (http://127.0.0.1:8397, oracle-ovchi/server_holat.py):
 disk, xotira, yuklama va serverdagi loyihalar (systemd xizmatlari avtomatik topiladi).
 Bot har soat holatni data/serverlar-tarix.json ga yozadi (30 kun) - disk o'sishi va xotira tahlili shundan. */
 const fs = require('fs');
@@ -8,9 +8,10 @@ const http = require('http');
 const tg = require('./telegram-api');
 
 const TUGMA = '🖥 Serverlar';
+// 15.12: botlar Hetzner'ga qaytdi (Oracle - zaxira). Hetzner Sirojiddin bilan umumiy: server-holat
+// u yerda faqat bizning xizmatlarni ko'rsatadi (/etc/server-holat/faqat).
 const SERVERLAR = [
-  { nom: 'server-1', sarlavha: 'Server-1', ip: '79.76.105.138', url: 'http://10.0.0.194:8397/' },
-  { nom: 'server-2', sarlavha: 'Server-2', ip: '92.6.245.60', url: 'http://10.0.0.9:8397/' },
+  { nom: 'hetzner', sarlavha: 'Hetzner (Sirojiddin bilan umumiy)', ip: '65.21.3.105', url: 'http://127.0.0.1:8397/' },
 ];
 const YORDAMCHI = /^(uygoq|server-holat|caddy|koprik-|avtobot-koprik|duckdns|qorovul|kunlik-zaxira|chegara)/;
 const TARIX_FAYL = path.join(__dirname, 'data', 'serverlar-tarix.json');
