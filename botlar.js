@@ -12,7 +12,6 @@ const BOTLAR = [
   { id: 'avtobot', nomi: 'Avtobot', joy: 'server', unitlar: ['avtobot'] },
   { id: 'bazis', nomi: 'BazisUstaAIBot', joy: 'server', unitlar: ['bazis-usta', 'bazis-usta-bot', 'bazisusta'] },
   { id: 'pult', nomi: 'Control Pult', joy: 'kompyuter' },
-  { id: 'pultcam', nomi: 'Pultcam (Kamera AI)', joy: 'kompyuter' },
 ];
 
 let CHAT_ID = null;

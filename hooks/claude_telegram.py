@@ -918,14 +918,6 @@ def telegram_qulf_tsikl():
 # Server (botlar.js) holatni har 30 s oladi va ▶/⏹/♻️ buyruqlarini /vs-kut orqali yuboradi.
 KOMPYUTER_BOTLAR = {
 
-    "pultcam": {  # Kamera AI (@Pultcam): o'rnatilgan dastur, Windows'ga kirganda Startup'dan yonadi
-        "papka": os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "KameraAI"),
-        "exe": "KameraAI*",
-        "belgi": "KameraAI",
-        "log": os.path.join(os.environ.get("LOCALAPPDATA", ""), "KameraAI", "dastur.log"),
-        "yoqish": [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "KameraAI", "KameraAI.exe"), "--oynasiz", "--fon"],
-        "tiklash": True,
-    },
     "pult": {  # Control Pult (BoshqaruvPulti) serveri: pult.py, oynasiz (--oynasiz) yoqiladi
         "papka": r"D:\BoshqaruvPulti\dastur",
         "cmd": r"*BoshqaruvPulti\dastur\pult.py*",  # tizim Python'i bilan ishlaydi - buyruq qatori bo'yicha topiladi

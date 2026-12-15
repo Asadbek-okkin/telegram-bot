@@ -28,7 +28,6 @@ const STANDART = {
   avtobot: { nomi: 'Avtobot', belgi: '🚗', ish: "AI yordamchi: savolga javob, post/matn yozish, tarjima, g'oya, tahlil", url: 'http://127.0.0.1:8396/agent' },
   bazis: { nomi: 'BazisUstaAIBot', belgi: '🪚', ish: 'Bazis-Mebelshik: shkaf chizish, kroy, smeta' },
   pult: { nomi: 'Control Pult', belgi: '🎛', ish: 'kompyuter boshqaruv pulti' },
-  pultcam: { nomi: 'Pultcam', belgi: '📷', ish: 'kameralar' },
 };
 
 function oqiJson(f, standart) {
