@@ -196,16 +196,6 @@ test('«🆕 Yangiliklar e\'loni» tanlangan guruhga yangiliklarni yuboradi', as
   assert.ok(s && /AI mebel/.test(s[2]));
 });
 
-test('guruhga kelgan har yangi xabarga 👀 «ko\'rdim» reaksiyasi qo\'yiladi (bot va xizmat xabarlariga emas)', () => {
-  const gt = require('../guruh-topshiriq');
-  yuborilgan.length = 0;
-  gt.korildi({ message_id: 31, chat: { id: -100555, type: 'supergroup' }, from: { id: 5, first_name: 'Ali' }, text: 'salom' });
-  gt.korildi({ message_id: 32, chat: { id: -100555, type: 'supergroup' }, from: { id: 5, first_name: 'Ali' }, photo: [{}] });
-  gt.korildi({ message_id: 33, chat: { id: -100555, type: 'supergroup' }, from: { id: 6, is_bot: true }, text: 'bot' });
-  gt.korildi({ message_id: 34, chat: { id: -100555, type: 'supergroup' }, from: { id: 5 }, new_chat_members: [{}] });
-  assert.deepStrictEqual(yuborilgan.filter((x) => x[0] === 'reak').map((x) => [x[2], x[3]]), [[31, '👀'], [32, '👀']]);
-});
-
 // ---------------------------------------------------------------- 🤝 ishonchli odam (Sirojiddin aka, «B» variant)
 test('egasi reply qilib /ishonchli desa - o\'sha odam to\'liq javob oladi, lekin kompyuterga buyruq yo\'q', async () => {
   yangiPapka();

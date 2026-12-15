@@ -33,9 +33,10 @@ test('yangi reaksiya qo\'yilsa eskisining o\'chirish taymeri bekor bo\'ladi', as
   assert.strictEqual(y.chaqiriqlar.length, 2); // 👌, 👀 - bo'sh reaksiya yuborilmadi
 });
 
-test('guruhdagi reaksiya o\'chirilmaydi (guruhlar uchun alohida qoida)', async () => {
+test('guruhlarda bot umuman reaksiya qo\'ymaydi (Asadbek qoidasi 15.12)', async () => {
   const y = yozuvchi();
   await reaksiya(-100555, 13, '👌', { api: y.api, kechikish: 30 });
+  await reaksiya(-5530632685, 14, '👀', { api: y.api, kechikish: 30 });
   await kut(60);
-  assert.strictEqual(y.chaqiriqlar.length, 1);
+  assert.strictEqual(y.chaqiriqlar.length, 0);
 });

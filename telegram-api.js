@@ -104,6 +104,8 @@ const REAKSIYA_SONG_MS = 10 * 1000;
 const JARAYON = new Set(['👀', '✍']);
 const ochirishTaymer = new Map(); // "chat:msg" -> timer
 function reaksiya(chatId, messageId, emoji, { api = apiCall, kechikish = REAKSIYA_SONG_MS } = {}) {
+  // Guruhlarda bot hech qachon reaksiya qo'ymaydi (Asadbek qoidasi 15.12: boshqalarga xalaqit beradi)
+  if (String(chatId).startsWith('-')) return Promise.resolve();
   const k = `${chatId}:${messageId}`;
   clearTimeout(ochirishTaymer.get(k));
   ochirishTaymer.delete(k);
@@ -111,7 +113,6 @@ function reaksiya(chatId, messageId, emoji, { api = apiCall, kechikish = REAKSIY
     .then((r) => {
       if (r && !r.ok) { console.error('reaksiya:', r.description); return; }
       if (JARAYON.has(emoji)) return;
-      if (String(chatId).startsWith('-')) return; // guruhlar: alohida qoida - reaksiya qoladi (o'chirilmaydi)
       const t = setTimeout(() => {
         ochirishTaymer.delete(k);
         api('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [] }).catch(() => {});
