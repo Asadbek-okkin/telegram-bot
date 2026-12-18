@@ -4,6 +4,8 @@
 // Bot guruhga teg bilan topshiriq + «✅ Bajarildi» tugmasini chiqaradi. Tugmani faqat xodim (yoki egasi) bosa oladi,
 // bosilsa egasiga xabar boradi. Muddat o'tsa - guruhda teg bilan eslatma va egasiga «bajarmadi» xabari (bir marta).
 // /topshiriqlar (shaxsiy chatda) - ochiq topshiriqlar ro'yxati.
+// /bajarganlari - xodim bajargan ishlar ro'yxati (egasiga, shaxsiy chatda): guruhda xodim xabariga reply qilib
+// (faqat shu guruhdagilari) yoki shaxsiy chatda /bajarganlari @username (barcha guruhlar). Oxirgi 30 kun.
 const fs = require('fs');
 const path = require('path');
 const tg = require('./telegram-api');
@@ -11,6 +13,7 @@ const tg = require('./telegram-api');
 const CHAT_ID = '313364362';
 const SOAT = 3600e3;
 const TOSHKENT = 5 * SOAT; // UTC+5
+const SAQLASH_KUN = 30; // bajarilgan topshiriqlar shuncha kun saqlanadi
 let FAYL = path.join(__dirname, 'data', 'topshiriqlar.json');
 let royxat = oqi();
 
@@ -67,7 +70,23 @@ const YORDAM = `⏰ Topshiriq berish (guruhda):
 • yoki: /topshiriq @username kromkani tekshir ertaga 9:30
 Muddat: 15:00 | ertaga 9:30 | 2 soatda | 30 daqiqada | yozilmasa — 17:30.
 Xodim «✅ Bajarildi» ni bosadi; muddat o'tsa guruhda eslataman va sizga aytaman.
-/topshiriqlar — ochiq topshiriqlar ro'yxati.`;
+/topshiriqlar — ochiq topshiriqlar ro'yxati.
+/bajarganlari @username (yoki guruhda xodim xabariga reply qilib) — u bajargan ishlar.`;
+
+// 📊 Xodim bajargan ishlar (id yoki username bo'yicha; gid berilsa faqat shu guruh), yangisi birinchi
+const shuKishimi = (a, b) => (a.id && b.id && String(a.id) === String(b.id))
+  || (a.username && b.username && a.username.toLowerCase() === b.username.toLowerCase());
+function bajarganlari(kim, gid = null) {
+  return royxat.filter((k) => k.holat === 'bajarildi' && shuKishimi(k.kim, kim) && (!gid || k.gid === String(gid)))
+    .sort((a, b) => b.bajarildi - a.bajarildi);
+}
+function bajarganlariMatni(kim, gid = null) {
+  const b = bajarganlari(kim, gid);
+  const kimM = nomi(b.length ? b[0].kim : kim);
+  if (!b.length) return `📊 ${kimM}: oxirgi ${SAQLASH_KUN} kunda bajarilgan topshiriq yo'q.`;
+  const q = b.map((k, i) => `${i + 1}. ${k.matn.slice(0, 200)}\n   👥 ${k.guruh} · ✅ ${vaqtMatn(k.bajarildi)}${k.bajarildi > k.muddat ? ` (${Math.round((k.bajarildi - k.muddat) / 60e3)} daq kech)` : ''}`);
+  return `📊 ${kimM} bajargan ishlar (${b.length}, oxirgi ${SAQLASH_KUN} kun):\n\n${q.join('\n')}`.slice(0, 4000);
+}
 
 async function handleGroupMessage(message, now = Date.now()) {
   // 🎙 /ovoz matn (faqat egasi) - «Claude Asadbek» akkaunti shu guruhga ovozli xabar yuboradi
@@ -79,6 +98,16 @@ async function handleGroupMessage(message, now = Date.now()) {
       if (!r || !r.ok) return tg.sendMessage(CHAT_ID, `⚠️ Ovozli xabar yuborilmadi: ${(r && r.xato) || "kompyuter bilan aloqa yo'q"}`);
       return null;
     }).catch(() => {});
+    return true;
+  }
+  const bj = String(message.text || '').match(/^\/bajarganlari(?:@\w+)?(?:\s+@(\w{4,}))?\s*$/i);
+  if (bj) {
+    if (!message.from || String(message.from.id) !== CHAT_ID) return false;
+    tg.apiCall('deleteMessage', { chat_id: message.chat.id, message_id: message.message_id }).catch(() => {});
+    const r = message.reply_to_message;
+    const kim = r && r.from && !r.from.is_bot ? { id: r.from.id, ism: [r.from.first_name, r.from.last_name].filter(Boolean).join(' '), username: r.from.username || null }
+      : bj[1] ? { id: null, ism: null, username: bj[1] } : null;
+    await tg.sendMessage(CHAT_ID, kim ? bajarganlariMatni(kim, message.chat.id) : "📊 /bajarganlari: xodimning xabariga reply qilib yoki @username bilan yozing.");
     return true;
   }
   const b = String(message.text || '').match(/^\/(?:topshiriq|vazifa)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
@@ -204,9 +233,9 @@ async function vaqtTekshir(now = Date.now()) {
     // 💬 «Claude Asadbek» akkaunti xodimga shaxsiy eslatma (guruhdagi ovozli xabar olib tashlandi — matn yetarli)
     akkauntga('xabar', kimgaManzil(k.kim), `⏰ Topshiriq muddati keldi:\n${k.matn}\n\nBajargan bo'lsangiz, «${k.guruh}» guruhidagi «✅ Bajarildi» tugmasini bosing.`);
   }
-  // 7 kundan eski yopilganlarni tozalaymiz
+  // yopilganlarni tozalaymiz: bekor qilingan - 7 kun, bajarilgan - 30 kun (/bajarganlari uchun)
   const oldin = royxat.length;
-  royxat = royxat.filter((k) => k.holat === 'ochiq' || now - (k.bajarildi || k.yaratildi) < 7 * 24 * SOAT);
+  royxat = royxat.filter((k) => k.holat === 'ochiq' || now - (k.bajarildi || k.yaratildi) < (k.holat === 'bajarildi' ? SAQLASH_KUN : 7) * 24 * SOAT);
   if (ozgardi || royxat.length !== oldin) saqla();
 }
 
@@ -232,6 +261,11 @@ async function handleText(chatId, text) {
     }).catch(() => {});
     return true;
   }
+  const bj = String(text).trim().match(/^\/bajarganlari(?:@\w+)?(?:\s+@?(\w{4,}))?$/i);
+  if (bj) {
+    await tg.sendMessage(CHAT_ID, bj[1] ? bajarganlariMatni({ id: null, ism: null, username: bj[1] }) : "📊 Kimning bajargan ishlari? /bajarganlari @username yozing (yoki guruhda xodimning xabariga reply qilib /bajarganlari).");
+    return true;
+  }
   if (!/^\/(topshiriqlar|vazifalar)(@\w+)?$/i.test(String(text).trim())) return false;
   const { matn, tugma } = royxatXabari();
   await tg.sendMessage(CHAT_ID, matn, { reply_markup: tugma });
@@ -245,4 +279,4 @@ function start() {
 
 function _sinov(papka) { FAYL = path.join(papka, 'topshiriqlar.json'); royxat = []; }
 
-module.exports = { muddatAjrat, handleGroupMessage, handleCallback, vaqtTekshir, handleText, ochiqlar, start, YORDAM, _sinov };
+module.exports = { bajarganlari, muddatAjrat, handleGroupMessage, handleCallback, vaqtTekshir, handleText, ochiqlar, start, YORDAM, _sinov };

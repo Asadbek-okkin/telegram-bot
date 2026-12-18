@@ -229,3 +229,54 @@ test('📅 ertaga — muddat ertangi kunning shu soatiga o\'tadi', async () => {
   assert.strictEqual(t.getUTCHours(), 16);
   assert.ok(tpOchiq().muddat > Date.now());
 });
+
+// 📊 /bajarganlari - xodim bajargan ishlar ro'yxati (egasiga, shaxsiy chatda)
+const bajarsin = async (kimdan, matn, now) => {
+  await tp.handleGroupMessage(buyruq(`/topshiriq ${matn}`, { reply_to_message: { message_id: 5, from: kimdan, text: 'x' } }), now);
+  const k = tp.ochiqlar().find((x) => x.matn === matn.replace(/\s+\d{1,2}:\d{2}$/, ''));
+  await tp.handleCallback({ id: 'c', data: `tp:ok:${k.id}`, from: kimdan, message: { message_id: 950, chat: guruh } });
+};
+
+test('📊 guruhda xodim xabariga reply qilib /bajarganlari - faqat uning bajargan ishlari egasiga boradi', async () => {
+  yangi();
+  const boshqa = { id: 77, first_name: 'Sardor', username: 'sardor_k' };
+  await bajarsin(ishchi, 'stol oyoqlarini kes 15:00', T('2026-12-10T05:00:00Z'));
+  await bajarsin(boshqa, 'omborni tartibla 16:00', T('2026-12-10T05:00:00Z'));
+  await tp.handleGroupMessage(buyruq('/topshiriq kromkani tekshir 17:00', { reply_to_message: { message_id: 5, from: ishchi, text: 'x' } }), T('2026-12-10T05:00:00Z')); // ochiq - ro'yxatga kirmaydi
+  yuborilgan.length = 0;
+  assert.strictEqual(await tp.handleGroupMessage(buyruq('/bajarganlari', { reply_to_message: { message_id: 8, from: ishchi, text: 'salom' } })), true);
+  const s = yuborilgan.find((x) => x[0] === 'send' && x[1] === EGA);
+  assert.match(s[2], /Bobur/);
+  assert.match(s[2], /stol oyoqlarini kes/);
+  assert.doesNotMatch(s[2], /omborni tartibla/);
+  assert.doesNotMatch(s[2], /kromkani tekshir/);
+  assert.ok(!yuborilgan.some((x) => x[0] === 'send' && x[1] === String(guruh.id))); // guruhga hech narsa yozilmaydi
+  assert.ok(yuborilgan.some((x) => x[0] === 'api' && x[1] === 'deleteMessage'));
+  // xodim o'zi yozsa - buyruq emas
+  assert.strictEqual(await tp.handleGroupMessage({ ...buyruq('/bajarganlari', { reply_to_message: { message_id: 8, from: boshqa, text: 'x' } }), from: ishchi }), false);
+});
+
+test('📊 shaxsiy chatda /bajarganlari @username; bajargani yo\'q bo\'lsa shuni aytadi', async () => {
+  yangi();
+  await bajarsin(ishchi, 'stol oyoqlarini kes 15:00', T('2026-12-10T05:00:00Z'));
+  yuborilgan.length = 0;
+  assert.strictEqual(await tp.handleText(EGA, '/bajarganlari @Bobur_usta'), true);
+  assert.match(yuborilgan[0][2], /stol oyoqlarini kes/);
+  assert.match(yuborilgan[0][2], /Ish guruhi/);
+  yuborilgan.length = 0;
+  await tp.handleText(EGA, '/bajarganlari @sardor_k');
+  assert.match(yuborilgan[0][2], /bajarilgan topshiriq yo'q/i);
+  yuborilgan.length = 0;
+  await tp.handleText(EGA, '/bajarganlari');
+  assert.match(yuborilgan[0][2], /@username/);
+});
+
+test('📊 bajarilgan topshiriqlar 30 kun saqlanadi (7 kunda o\'chib ketmaydi)', async () => {
+  yangi();
+  const now = Date.now();
+  await bajarsin(ishchi, 'stol oyoqlarini kes 15:00', now);
+  await tp.vaqtTekshir(now + 10 * 24 * 3600e3);
+  yuborilgan.length = 0;
+  await tp.handleText(EGA, '/bajarganlari @bobur_usta');
+  assert.match(yuborilgan[0][2], /stol oyoqlarini kes/);
+});
