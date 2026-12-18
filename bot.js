@@ -103,6 +103,7 @@ function buyruqlarniOrnat() {
     { command: 'start', description: '🏠 Tugmalarni qaytarish (asosiy menyu)' },
     { command: 'yordam', description: '❓ Bot nimalar qila oladi' },
     { command: 'xulosa', description: '🌅 Ertalabki xulosa (hozir)' },
+    { command: 'tahlil', description: '🧾 Guruh yozishmalari tahlili va xulosasi' },
     { command: 'topshiriqlar', description: '⏰ Xodimlarga berilgan ochiq topshiriqlar' },
     { command: 'qongiroq', description: "📞 Akkaunt sizga qo'ng'iroq qilib matnni o'qiydi" },
     { command: 'limit', description: '📊 Claude limiti' },
@@ -281,6 +282,7 @@ async function handleText(text) {
   if (await claudeSessiya.handleText(CHAT_ID, text)) return;
   if (await statistika.handleText(CHAT_ID, text)) return; // 📊 Statistika (moderatorniki o'rniga)
   if (await require('./xulosa').handleText(CHAT_ID, text)) return; // 🌅 /xulosa
+  if (await require('./guruh-tahlil').handleText(CHAT_ID, text)) return; // 🧾 /tahlil - guruh yozishmalari xulosasi
   if (await require('./yordam').handleText(CHAT_ID, text)) return; // ❓ Yordam, /yordam
   if (await require('./topshiriq').handleText(CHAT_ID, text)) return; // ⏰ /topshiriqlar
   if (await botlar.handleText(CHAT_ID, text)) return; // 🛡 Botlar
@@ -405,6 +407,7 @@ async function pollLoop() {
           joriyOffset = offset;
           if (update.callback_query) {
             const cq = update.callback_query;
+            if (await require('./guruh-tahlil').handleCallback(cq)) continue; // 🧾 /tahlil guruh tanlash
             if (await require('./topshiriq').handleCallback(cq)) continue; // ⏰ guruhdagi «✅ Bajarildi» (xodimlar bosadi)
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./guruh-topshiriq').handleCallback(cq))) continue; // 👋 /tanishtir tugmalari
             if (String(cq.message && cq.message.chat.id) === CHAT_ID && (await require('./bilim').handleCallback(cq))) continue; // 📚 bilim tasdig'i
@@ -450,6 +453,8 @@ async function pollLoop() {
           } else if (message.chat.type === 'private') {
             await require('./klaviatura').begona(message); // ⌨️ do'stlar /start -> klaviatura APK
           } else if (message.chat.type === 'group' || message.chat.type === 'supergroup') {
+            require('./guruh-tahlil').yoz(message); // 🧾 yozishmalarni eslab qoladi (48 soat) - /tahlil uchun
+            if (await require('./guruh-tahlil').handleGroupMessage(message)) continue; // 🧾 /tahlil - xulosa egasiga shaxsiy chatda
             if (await require('./klaviatura-xizmat').guruhXabari(message)) continue; // ⌨️ /klaviatura_guruh, /klaviatura_stat
             if (await botlar.handleGroupMessage(message)) continue; // 🛡 botlar taxtasi guruhi
             if (await require('./topshiriq').handleGroupMessage(message)) continue; // ⏰ /topshiriq - xodimga topshiriq va eslatma

@@ -19,6 +19,9 @@ const MATN = `❓ Claude Asadbek — nimalar qila olaman
 ⏰ Xodimga topshiriq (guruhda): xodim xabariga reply qilib «/topshiriq ish 15:00» — teg bilan chiqadi, xodim ✅ bosadi;
 muddat o'tsa guruhda eslataman va sizga aytaman. Ochiqlari: /topshiriqlar
 
+🧾 Guruh tahlili: guruhda /tahlil (yoki /tahlil 6 — oxirgi 6 soat) yoki shu yerda /tahlil — yozishmalar xulosasi
+(mavzular, kelishuvlar, muammolar, kim nima qiladi) faqat sizga keladi. Xabarlar 48 soat saqlanadi.
+
 📞 Qo'ng'iroq («Claude Asadbek» akkaunti): registrator o'chsa sizga, topshiriq muddati o'tsa xodimga qo'ng'iroq qilib
 ovoz bilan aytadi. Sinov: /qongiroq matn
 
